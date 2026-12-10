@@ -10,6 +10,7 @@ All of B's browser games, served at **https://games.bnjcs.xyz**. Each game lives
 | `memory/` | `/memory/` | Memory card matching, one HTML file |
 | `dominoes/` | `/dominoes/` | Dominoes vs the computer, one HTML file |
 | `whos-the-rat/` | `/whos-the-rat/` | Online social-deduction party game, 4 to 8 players (needs `worker/`) |
+| `spark-squad/` | `/spark-squad/` | Top-down squad shooter: missions, waves, armory upgrades, boss (one `index.html`, save key `ss.save.v1`) |
 
 Files at the root:
 - `index.html`: the games menu (big featured card for Concrete Kings, a "Quick games" section for the small ones)
