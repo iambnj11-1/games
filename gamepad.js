@@ -12,9 +12,13 @@
 //                       d-pad/stick keys repeat while held, like a held keyboard key
 //                       (data-repeat-ms="110" sets the speed, data-repeat-ms="0" turns it off)
 //   data-start="#pauseBtn"  Start button clicks the first visible match
+//   data-board="#board"     outside menus the ring starts in the middle of this element
 // Mark buttons in the page with:
 //   data-pad-back       B button clicks it (for example Resume or Back in a menu)
 //   data-pad-default    where the focus ring starts in that screen (else .primary, else the first .btn)
+//   data-pad-item       makes a non-button (a div with a click handler) reachable by the ring
+//   data-pad-key="Enter"  A sends that key to the element instead of a click
+// In menus/boards X sends a right-click (contextmenu) to the ringed element, e.g. to flag a mine.
 //
 // Buttons (standard layout, Xbox names): A = confirm, B = back, Start = pause,
 // d-pad or left stick = move. All connected controllers are read, not only the first.
@@ -33,6 +37,7 @@
 
   const style = document.createElement('style')
   style.textContent = '.pad-focus{outline:3px solid #f2c14e!important;outline-offset:3px!important;box-shadow:0 0 0 6px rgba(242,193,78,.25)!important}' +
+    '.pad-focus.pad-inset{outline-offset:-3px!important;box-shadow:inset 0 0 0 6px rgba(242,193,78,.3)!important}' +
     '.pad-badge{position:fixed;left:8px;bottom:8px;z-index:99998;background:rgba(23,19,10,.85);color:#f2c14e;border:1px solid rgba(242,193,78,.5);border-radius:999px;padding:4px 9px;font:600 .72rem/1 system-ui,sans-serif;pointer-events:none}' +
     '.pad-toast{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:99999;background:#17130a;color:#f2c14e;border:1px solid #f2c14e;border-radius:999px;padding:8px 14px;font:600 .85rem/1 system-ui,sans-serif;pointer-events:none;transition:opacity .3s}'
   document.head.appendChild(style)
@@ -124,21 +129,69 @@
   }
   let current = null
   function setFocus(el) {
-    if (current && current !== el) current.classList.remove('pad-focus')
+    if (current && current !== el) current.classList.remove('pad-focus', 'pad-inset')
     current = el
     if (!el) return
     el.classList.add('pad-focus')
+    const board = opt('board') && document.querySelector(opt('board'))
+    if (board && board.contains(el)) el.classList.add('pad-inset') // boards often clip anything drawn outside a square
+    lastPos = center(el.getBoundingClientRect()); lastScope = scope()
     try { el.focus({ preventScroll: true }) } catch {}
     el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
   }
+  // Where the ring starts: a marked button, else the main (.primary / gold) button, else the first
+  // thing on the board. Header buttons (New game, Undo, Back) are never the start, so one stray
+  // A press can't wipe a game.
   function pickDefault(list) {
+    const body = list.filter(el => !el.matches('a.back,.fb-link') && !el.closest('header,nav'))
     return list.find(el => el.matches('[data-pad-default]')) || list.find(el => el.matches('[autofocus]')) ||
-      list.find(el => el.matches('.btn.primary,.btn-primary,.primary')) || list.find(el => el.matches('.btn:not(.ghost)') && !el.matches('a.back')) || list.find(el => el.matches('.btn') && !el.matches('a.back')) || list.find(el => !el.matches('a.back')) || list[0]
+      (!scope() && boardMiddle(list)) ||
+      body.find(el => el.matches('.btn.primary,.btn-primary,.primary')) || body.find(el => el.matches('.btn:not(.ghost)')) ||
+      body[0] || list.find(el => !el.matches('a.back')) || list[0]
   }
+  // data-board="#board" on the script tag: outside menus, start in the middle of the game board
+  function boardMiddle(list) {
+    const board = opt('board') && document.querySelector(opt('board'))
+    if (!board) return null
+    const inBoard = list.filter(el => board.contains(el))
+    if (!inBoard.length) return null
+    const m = center(board.getBoundingClientRect())
+    let pick = null, bd = Infinity
+    for (const el of inBoard) { const c = center(el.getBoundingClientRect()), d = Math.hypot(c.x - m.x, c.y - m.y); if (d < bd) { bd = d; pick = el } }
+    return pick
+  }
+  // When a board redraws (new buttons after a move), keep the ring at the same spot on screen
+  // instead of jumping back to the default button. A new screen/overlay starts at its default.
+  let lastPos = null, lastScope = null, autoPicked = false
   function ensureFocus(list) {
     if (current && list.includes(current)) return false
-    setFocus(pickDefault(list) || null)
+    const sc = scope()
+    let pick = null
+    if (lastPos && sc === lastScope) {
+      let bd = Infinity
+      for (const el of list) {
+        if (el.matches('a.back,.fb-link') || el.closest('header,nav')) continue
+        const c = center(el.getBoundingClientRect()), d = Math.hypot(c.x - lastPos.x, c.y - lastPos.y)
+        if (d < bd) { bd = d; pick = el }
+      }
+    }
+    if (!pick && lastPos && sc === lastScope) {
+      // nothing on the board can be pressed right now (e.g. the computer is playing):
+      // hide the ring instead of parking it on New game, so a stray A does nothing
+      if (current) setFocus(null)
+      return true
+    }
+    setFocus(pick || pickDefault(list) || null)
+    autoPicked = true
     return true
+  }
+  // the ring was parked on a header/footer link only because nothing else could be pressed
+  // (e.g. while the computer plays): move it back to the board once something can
+  const parked = el => el && el.matches('a.back,.fb-link,header *,nav *')
+  function unpark(list) {
+    if (!autoPicked || !parked(current)) return
+    const better = pickDefault(list)
+    if (better && !parked(better)) setFocus(better)
   }
   const center = r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 })
   function move(dir) {
@@ -162,7 +215,7 @@
       const score = main + side * 2.5
       if (score < bestScore) { bestScore = score; best = el }
     }
-    if (best) setFocus(best)
+    if (best) { setFocus(best); autoPicked = false }
   }
   function press() {
     const list = items()
@@ -170,7 +223,19 @@
     ensureFocus(list)
     if (!current) return
     if (current.matches('select')) { current.selectedIndex = (current.selectedIndex + 1) % current.options.length; current.dispatchEvent(new Event('change', { bubbles: true })); return }
+    if (current.dataset.padKey) { // element that reacts to a key instead of a click (e.g. Simon pads)
+      const key = current.dataset.padKey
+      current.dispatchEvent(new KeyboardEvent('keydown', { key, code: key === ' ' ? 'Space' : key, bubbles: true, cancelable: true }))
+      current.dispatchEvent(new KeyboardEvent('keyup', { key, code: key === ' ' ? 'Space' : key, bubbles: true, cancelable: true }))
+      return
+    }
     current.click()
+  }
+  // X = the element's second action, like a right-click or long-press (flag a mine, etc.)
+  function secondary() {
+    if (!current || !items().includes(current)) return
+    const r = current.getBoundingClientRect()
+    current.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }))
   }
   function clickFirst(sel) {
     if (!sel) return false
@@ -227,13 +292,14 @@
     }
     if (ui) {
       // show the ring on the main button as soon as a menu opens, so A clearly does something
-      if (now >= checkAt) { checkAt = now + 250; const list = items(); if (list.length) ensureFocus(list) }
+      if (now >= checkAt) { checkAt = now + 250; const list = items(); if (list.length && !ensureFocus(list)) unpark(list) }
       for (const d of NAV) {
         if (edge(d)) { move(d); repeatAt[d] = now + 380 }
         else if (n[d] && now >= (repeatAt[d] || 0)) { move(d); repeatAt[d] = now + 130 }
       }
       if (edge('a')) press()
       if (edge('b')) back()
+      if (edge('x')) secondary()
       if (edge('start')) clickFirst(opt('start'))
     } else if (s) {
       if (edge('start')) clickFirst(opt('start'))

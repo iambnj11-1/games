@@ -107,7 +107,7 @@
         <div class="raise" id="raiseRow"><span>Raise to</span><input type="range" id="amt" min="0" max="100" step="10" aria-label="Raise amount" /><b id="amtLbl">0</b></div>
         <div class="btns" id="btns">
           <button class="act" id="fold">Fold</button>
-          <button class="act" id="call">Check</button>
+          <button class="act" id="call" data-pad-default>Check</button>
           <button class="act main" id="raise">Raise</button>
         </div>
       </div>
@@ -416,5 +416,6 @@
       })()
     </script>
     <script src="/feedback.js" defer></script>
+    <script src="/gamepad.js" data-ui="always" defer></script>
   </body>
 </html>
