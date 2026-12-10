@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0c10" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/concretekings/favicon.svg" />
+    <title>Four Groups · Games by B</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0b0c10; --panel: #15171d; --line: #2a2d36; --text: #ece9e2; --muted: #9a9890; --gold: #e2b54a; --good: #7bd389; --bad: #e2574a; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+      body {
+        background: radial-gradient(1200px 600px at 50% -10%, #1d1f27 0%, var(--bg) 60%) fixed;
+        color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex; flex-direction: column; align-items: center; height: 100dvh;
+        padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+        user-select: none; -webkit-user-select: none;
+      }
+      header { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .back { color: var(--muted); text-decoration: none; font-size: .9rem; padding: 6px 0; white-space: nowrap; }
+      .back:hover, .back:focus-visible { color: var(--gold); }
+      h1 { font: 700 clamp(1.1rem, 5.5vw, 1.6rem)/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .03em; text-transform: uppercase; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .bar { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+      .stats { display: flex; gap: 14px; font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); }
+      .stats b { color: var(--text); }
+      .seg { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+      .seg button { appearance: none; border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; }
+      .seg button[aria-pressed="true"] { background: var(--gold); color: #17130a; }
+      .seg button:focus-visible { outline: 2px solid var(--text); }
+      .ghost { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 14px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+      .ghost:hover, .ghost:focus-visible, .ghost[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); outline: none; }
+      .stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; display: grid; place-items: center; }
+      .overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgba(11,12,16,.55); z-index: 5; }
+      .panel { background: rgba(21,23,29,.96); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; max-width: 300px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+      .panel h2 { margin: 0 0 6px; font: 700 1.6rem/1.1 Impact, "Arial Narrow Bold", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+      .panel p { margin: 0 0 14px; color: var(--muted); font-size: .92rem; }
+      .btn { appearance: none; border: 0; background: var(--gold); color: #17130a; font: 700 1rem/1 system-ui, sans-serif; padding: 12px 22px; border-radius: 999px; cursor: pointer; }
+      .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+      .hidden { display: none !important; }
+      .status { min-height: 1.4em; color: var(--muted); font-size: .95rem; text-align: center; margin: 8px 0 0; }
+      .stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+      .grid { display: grid; grid-template-columns: repeat(4, var(--tw)); gap: 6px; }
+      .t { appearance: none; height: var(--th); border: 0; border-radius: 8px; background: #2f333f; color: var(--text); font: 800 var(--fs)/1.05 system-ui, sans-serif; text-transform: uppercase; cursor: pointer; padding: 2px; overflow-wrap: normal; word-break: keep-all; transition: transform .1s, background .1s; }
+      .t.sel { background: #ece9e2; color: #17130a; }
+      .t:active { transform: scale(.96); }
+      .t:focus-visible { outline: 2px solid var(--gold); }
+      .t.shake { animation: shake .35s; }
+      .t.jump { animation: jump .3s; }
+      .solved { grid-column: 1 / -1; height: var(--th); border-radius: 8px; display: grid; place-items: center; text-align: center; color: #17130a; padding: 4px 8px; animation: pop .3s; }
+      .solved b { display: block; font: 800 .82rem/1.1 system-ui, sans-serif; text-transform: uppercase; }
+      .solved span { font: 600 .72rem/1.2 system-ui, sans-serif; text-transform: uppercase; }
+      .c0 { background: #e2c94a; } .c1 { background: #7bd389; } .c2 { background: #7fb0ec; } .c3 { background: #b98ae0; }
+      .lives { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .85rem; }
+      .lives i { width: 12px; height: 12px; border-radius: 50%; background: #9a9890; display: inline-block; }
+      .lives i.gone { background: #2f333f; }
+      .acts { display: flex; gap: 8px; justify-content: center; }
+      .acts .ghost { padding: 10px 14px; }
+      .acts .ghost:disabled { opacity: .4; cursor: default; }
+      #submit:not(:disabled) { background: var(--gold); color: #17130a; border-color: var(--gold); }
+      .toast { position: absolute; top: 0; left: 50%; transform: translateX(-50%); background: var(--text); color: #111; font-weight: 700; padding: 8px 14px; border-radius: 8px; z-index: 6; pointer-events: none; }
+      @keyframes shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+      @keyframes jump { 50% { transform: translateY(-6px); } }
+      @keyframes pop { from { transform: scale(.9); opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) { .t, .solved { animation: none !important; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="back" href="/">&larr; Games</a>
+      <h1>Four Groups</h1>
+      <button class="ghost" id="nextBtn">Next</button>
+    </header>
+    <div class="bar">
+      <div class="stats"><span>Puzzle <b id="pn">1</b> of <b id="pt">1</b></span><span>Solved <b id="ps">0</b></span></div>
+      <div class="lives" aria-label="Mistakes left">Mistakes left <span id="lives"></span></div>
+    </div>
+    <div class="stage" id="stage">
+      <p class="status" id="status" style="margin:0">Find 4 groups of 4 that share something.</p>
+      <div class="grid" id="grid"></div>
+      <div class="acts">
+        <button class="ghost" id="shuffle">Shuffle</button>
+        <button class="ghost" id="clear">Deselect</button>
+        <button class="ghost" id="submit">Submit</button>
+      </div>
+      <div class="toast hidden" id="toast" role="alert"></div>
+      <div class="overlay hidden" id="overlay">
+        <div class="panel"><h2 id="oTitle"></h2><p id="oMsg"></p><button class="btn" id="again">Next puzzle</button></div>
+      </div>
+    </div>
+    <script>
+      (() => {
+        const PUZZLES = [[["Pizza toppings","PEPPERONI,MUSHROOM,ONION,OLIVE"],["Planets","MARS,VENUS,SATURN,MERCURY"],["Chocolate bars","SNICKERS,TWIX,BOUNTY,MILKY WAY"],["Greek gods","ZEUS,HERMES,APOLLO,ATHENA"]],[["Card games","POKER,SPADES,RUMMY,HEARTS"],["Shades of blue","NAVY,ROYAL,SKY,TEAL"],["Things with keys","PIANO,KEYBOARD,MAP,LOCK"],["___ball","BASKET,FOOT,BASE,SNOW"]],[["Kitchen tools","WHISK,LADLE,SPATULA,TONGS"],["Dog breeds","BOXER,POODLE,BEAGLE,PUG"],["Boxing words","JAB,HOOK,UPPERCUT,ROUND"],["Things that ring","BELL,PHONE,ALARM,DOORBELL"]],[["Fast food words","FRIES,BURGER,SHAKE,NUGGETS"],["Dances","SALSA,TANGO,WALTZ,TWIST"],["Sauces","KETCHUP,MUSTARD,MAYO,RANCH"],["___ cream","ICE,SOUR,WHIPPED,SUN"]],[["Ocean animals","SHARK,WHALE,SQUID,DOLPHIN"],["NBA teams","HEAT,NETS,BULLS,KINGS"],["Weather","STORM,SLEET,HAIL,FROST"],["Card ranks","JACK,QUEEN,ACE,KING"]],[["Fruits","APPLE,MANGO,PEAR,GRAPE"],["Tech companies","AMAZON,META,GOOGLE,ORACLE"],["Rivers","NILE,THAMES,DANUBE,MISSISSIPPI"],["Things with a shell","EGG,TURTLE,NUT,TACO"]],[["Shoes","SNEAKER,BOOT,SANDAL,LOAFER"],["Music genres","JAZZ,BLUES,ROCK,FUNK"],["Units of time","SECOND,MINUTE,HOUR,DECADE"],["Chess pieces","PAWN,BISHOP,ROOK,KNIGHT"]],[["Breakfast foods","WAFFLE,PANCAKE,BAGEL,CEREAL"],["Gym moves","SQUAT,PLANK,LUNGE,CURL"],["Hair styles","BRAIDS,BUN,AFRO,FADE"],["Words before CAKE","CUP,CHEESE,SHORT,PAN"]],[["Insects","BEETLE,MOTH,WASP,CRICKET"],["Sports with nets","TENNIS,VOLLEYBALL,BADMINTON,HOCKEY"],["Superpowers","FLIGHT,SPEED,STRENGTH,INVISIBILITY"],["Car parts","ENGINE,BRAKE,TIRE,BUMPER"]],[["Colors","RED,GREEN,ORANGE,PURPLE"],["Things in a wallet","CASH,CARD,RECEIPT,LICENSE"],["Cheeses","CHEDDAR,BRIE,GOUDA,FETA"],["Desserts","PIE,PUDDING,COBBLER,SUNDAE"]],[["Birds","EAGLE,ROBIN,FALCON,CROW"],["Things in the sky","CLOUD,MOON,RAINBOW,STAR"],["Golf words","PAR,BIRDIE,TEE,BOGEY"],["Body parts","ELBOW,KNEE,ANKLE,WRIST"]],[["Holidays","EASTER,HALLOWEEN,THANKSGIVING,CHRISTMAS"],["Jobs","NURSE,PILOT,CHEF,BARBER"],["School subjects","MATH,HISTORY,SCIENCE,ART"],["Board games","CHESS,CHECKERS,MONOPOLY,SCRABBLE"]],[["Big cats","LION,TIGER,LEOPARD,JAGUAR"],["Car brands","FORD,HONDA,TESLA,TOYOTA"],["Draw a ___ (not with a pen)","CURTAINS,BATH,CARD,SWORD"],["Pasta","PENNE,LINGUINE,RAVIOLI,FUSILLI"]],[["Measurements","INCH,FOOT,YARD,MILE"],["Snakes","COBRA,PYTHON,VIPER,MAMBA"],["Coding languages","JAVA,RUBY,SWIFT,RUST"],["Pirate words","PLANK,PARROT,TREASURE,ANCHOR"]],[["Baseball words","STRIKE,BUNT,PITCH,INNING"],["Bread","RYE,SOURDOUGH,BRIOCHE,PITA"],["Things that are sticky","GLUE,TAPE,HONEY,SYRUP"],["Fish","SALMON,TUNA,TROUT,COD"]],[["Trees","OAK,MAPLE,PINE,BIRCH"],["Hats","BEANIE,FEDORA,BERET,SNAPBACK"],["Water sports","SURFING,ROWING,DIVING,SAILING"],["Spices","CUMIN,PAPRIKA,NUTMEG,OREGANO"]],[["Things with wings","PLANE,BAT,ANGEL,BUTTERFLY"],["Gems","RUBY,EMERALD,DIAMOND,SAPPHIRE"],["Drinks","SODA,COFFEE,TEA,JUICE"],["Words before BOARD","SKATE,SURF,CHALK,KEY"]],[["Shapes","CIRCLE,SQUARE,TRIANGLE,OVAL"],["Furniture","COUCH,DRESSER,TABLE,STOOL"],["Clothes","JACKET,HOODIE,JEANS,SCARF"],["Things in a deck","SUIT,JOKER,CLUB,DIAMOND"]],[["Farm animals","COW,PIG,GOAT,SHEEP"],["Video game words","LEVEL,BOSS,SAVE,LIVES"],["Instruments","DRUM,FLUTE,VIOLIN,TRUMPET"],["Things that are cold","ICE,SNOW,FREEZER,GLACIER"]],[["Football words","TOUCHDOWN,FUMBLE,PUNT,BLITZ"],["Vegetables","CARROT,BROCCOLI,SPINACH,CELERY"],["Money slang","BREAD,DOUGH,BUCKS,CHEDDAR"],["Superheroes","BATMAN,SPIDERMAN,SUPERMAN,THOR"]],[["Emotions","HAPPY,ANGRY,SCARED,PROUD"],["Weekdays (short)","MON,TUE,WED,FRI"],["Kinds of tea","GREEN,BLACK,MINT,CHAI"],["Words after FIRE","WORKS,PLACE,TRUCK,FLY"]],[["Things at the beach","SAND,WAVE,SHELL,TOWEL"],["Cleaning tools","MOP,BROOM,SPONGE,BUCKET"],["Camping gear","TENT,LANTERN,COOLER,COMPASS"],["Things that pop","BALLOON,POPCORN,BUBBLE,CORK"]],[["Months","MAY,JUNE,AUGUST,MARCH"],["Bones","SKULL,RIB,SPINE,FEMUR"],["Phone apps","CAMERA,CLOCK,NOTES,WEATHER"],["Can mean 'quick'","SWIFT,RAPID,BRISK,HASTY"]],[["Ice cream flavors","VANILLA,MINT,COOKIE DOUGH,PISTACHIO"],["Animals that hop","FROG,RABBIT,KANGAROO,TOAD"],["Things with a trunk","ELEPHANT,CAR,TREE,ATTIC"],["Space words","ORBIT,ROCKET,COMET,GALAXY"]]]
+        const $ = id => document.getElementById(id)
+        const grid = $('grid')
+        let idx, groups, words, solved, sel, lives, over, tried
+        let prog = { i: 0, solved: [] }
+        try { prog = Object.assign(prog, JSON.parse(localStorage.getItem('fg.progress.v1') || '{}')) } catch {}
+
+        function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }
+        function load(i) {
+          idx = ((i % PUZZLES.length) + PUZZLES.length) % PUZZLES.length
+          groups = PUZZLES[idx].map((g, lvl) => ({ name: g[0], words: g[1].split(','), lvl }))
+          words = shuffle(groups.flatMap(g => g.words)); solved = []; sel = []; lives = 4; over = false; tried = new Set()
+          $('overlay').classList.add('hidden')
+          $('pn').textContent = idx + 1; $('pt').textContent = PUZZLES.length; $('ps').textContent = prog.solved.length
+          $('status').textContent = 'Find 4 groups of 4 that share something.'
+          render()
+        }
+        function render() {
+          grid.innerHTML = ''
+          for (const g of solved) {
+            const d = document.createElement('div'); d.className = 'solved c' + g.lvl
+            d.innerHTML = `<div><b>${g.name}</b><span>${g.words.join(', ')}</span></div>`
+            grid.appendChild(d)
+          }
+          for (const w of words) {
+            const b = document.createElement('button'); b.className = 't' + (sel.includes(w) ? ' sel' : ''); b.textContent = w
+            b.style.setProperty('--fs', fontFor(w))
+            b.addEventListener('click', () => toggle(w)); b.dataset.w = w
+            grid.appendChild(b)
+          }
+          $('lives').innerHTML = Array.from({ length: 4 }, (_, i) => `<i class="${i < lives ? '' : 'gone'}"></i>`).join('')
+          $('submit').disabled = sel.length !== 4 || over
+          $('clear').disabled = !sel.length || over
+          $('shuffle').disabled = over
+        }
+        function fontFor(w) {
+          const tw = parseFloat(getComputedStyle(grid).getPropertyValue('--tw')) || 80
+          const longest = Math.max(...w.split(' ').map(p => p.length))
+          const px = Math.max(9, Math.min(17, (tw - 10) / (longest * 0.8)))
+          return px + 'px'
+        }
+        function toggle(w) {
+          if (over) return
+          if (sel.includes(w)) sel = sel.filter(x => x !== w)
+          else if (sel.length < 4) sel.push(w)
+          render()
+        }
+        function toast(m) { const t = $('toast'); t.textContent = m; t.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), 1400) }
+        function submit() {
+          if (sel.length !== 4 || over) return
+          const k = sel.slice().sort().join('|')
+          if (tried.has(k)) return toast('Already guessed!')
+          tried.add(k)
+          const g = groups.find(g => !solved.includes(g) && sel.every(w => g.words.includes(w)))
+          const btns = [...grid.querySelectorAll('.t.sel')]
+          if (g) {
+            btns.forEach((b, i) => { b.style.animationDelay = i * 60 + 'ms'; b.classList.add('jump') })
+            setTimeout(() => {
+              solved.push(g); words = words.filter(w => !g.words.includes(w)); sel = []
+              render()
+              if (solved.length === 4) finish(true)
+            }, 380)
+          } else {
+            const close = groups.some(g => !solved.includes(g) && sel.filter(w => g.words.includes(w)).length === 3)
+            btns.forEach(b => b.classList.add('shake'))
+            lives--
+            toast(close ? 'One away…' : 'Not a group')
+            setTimeout(() => {
+              render()
+              if (lives <= 0) {
+                over = true
+                // Show the answers.
+                setTimeout(() => { solved = solved.concat(groups.filter(g => !solved.includes(g))); words = []; sel = []; render(); finish(false) }, 400)
+              }
+            }, 380)
+          }
+        }
+        function finish(won) {
+          over = true
+          if (won && !prog.solved.includes(idx)) prog.solved.push(idx)
+          prog.i = idx + 1; localStorage.setItem('fg.progress.v1', JSON.stringify(prog))
+          $('ps').textContent = prog.solved.length
+          $('oTitle').textContent = won ? (lives === 4 ? 'Perfect!' : 'Solved!') : 'Out of mistakes'
+          $('oMsg').textContent = won ? 'You found all 4 groups with ' + (4 - lives) + (4 - lives === 1 ? ' mistake.' : ' mistakes.') : 'Here are the answers. Try the next one!'
+          $('status').textContent = won ? 'Solved!' : 'Better luck next time.'
+          setTimeout(() => { $('overlay').classList.remove('hidden'); $('again').focus() }, 900)
+        }
+        function size() {
+          const st = $('stage').getBoundingClientRect()
+          const tw = Math.floor(Math.max(68, Math.min(120, (st.width - 24) / 4)))
+          const th = Math.floor(Math.max(48, Math.min(80, (st.height - 120) / 4 - 6)))
+          grid.style.setProperty('--tw', tw + 'px'); grid.style.setProperty('--th', th + 'px')
+          if (words) render()
+        }
+        $('shuffle').addEventListener('click', () => { shuffle(words); render() })
+        $('clear').addEventListener('click', () => { sel = []; render() })
+        $('submit').addEventListener('click', submit)
+        $('again').addEventListener('click', () => load(idx + 1))
+        $('nextBtn').addEventListener('click', () => { if (!over) { prog.i = idx + 1; localStorage.setItem('fg.progress.v1', JSON.stringify(prog)) } load(idx + 1) })
+        document.addEventListener('keydown', e => { if (e.key === 'Enter' && !over && document.activeElement?.tagName !== 'BUTTON') submit() })
+        addEventListener('resize', size); size(); load(prog.i || 0)
+      })()
+    </script>
+    <script src="/feedback.js" defer></script>
+  </body>
+</html>

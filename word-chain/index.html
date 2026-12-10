@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0c10" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/concretekings/favicon.svg" />
+    <title>Word Chain · Games by B</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0b0c10; --panel: #15171d; --line: #2a2d36; --text: #ece9e2; --muted: #9a9890; --gold: #e2b54a; --good: #7bd389; --bad: #e2574a; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+      body {
+        background: radial-gradient(1200px 600px at 50% -10%, #1d1f27 0%, var(--bg) 60%) fixed;
+        color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex; flex-direction: column; align-items: center; height: 100dvh;
+        padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+        user-select: none; -webkit-user-select: none;
+      }
+      header { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .back { color: var(--muted); text-decoration: none; font-size: .9rem; padding: 6px 0; white-space: nowrap; }
+      .back:hover, .back:focus-visible { color: var(--gold); }
+      h1 { font: 700 clamp(1.1rem, 5.5vw, 1.6rem)/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .03em; text-transform: uppercase; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .bar { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+      .stats { display: flex; gap: 14px; font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); }
+      .stats b { color: var(--text); }
+      .seg { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+      .seg button { appearance: none; border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; }
+      .seg button[aria-pressed="true"] { background: var(--gold); color: #17130a; }
+      .seg button:focus-visible { outline: 2px solid var(--text); }
+      .ghost { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 14px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+      .ghost:hover, .ghost:focus-visible, .ghost[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); outline: none; }
+      .stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; display: grid; place-items: center; }
+      .overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgba(11,12,16,.55); z-index: 5; }
+      .panel { background: rgba(21,23,29,.96); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; max-width: 300px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+      .panel h2 { margin: 0 0 6px; font: 700 1.6rem/1.1 Impact, "Arial Narrow Bold", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+      .panel p { margin: 0 0 14px; color: var(--muted); font-size: .92rem; }
+      .btn { appearance: none; border: 0; background: var(--gold); color: #17130a; font: 700 1rem/1 system-ui, sans-serif; padding: 12px 22px; border-radius: 999px; cursor: pointer; }
+      .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+      .hidden { display: none !important; }
+      .status { min-height: 1.4em; color: var(--muted); font-size: .95rem; text-align: center; margin: 8px 0 0; }
+      .stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+      .trail { min-height: 1.3em; max-width: 100%; color: var(--muted); font: 600 .8rem/1.3 system-ui, sans-serif; text-transform: uppercase; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; direction: rtl; }
+      .cur { font: 700 clamp(2.2rem, 12vw, 3.6rem)/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .04em; text-transform: uppercase; text-align: center; }
+      .cur small { display: block; font: 600 .8rem/1.4 system-ui, sans-serif; color: var(--muted); letter-spacing: .02em; text-transform: none; }
+      .timer { width: 100%; max-width: 420px; height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
+      .timer div { height: 100%; width: 100%; background: var(--gold); transform-origin: left; }
+      .timer div.low { background: var(--bad); }
+      .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 420px; }
+      .opt { appearance: none; height: 64px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 800 1.15rem/1 system-ui, sans-serif; text-transform: uppercase; cursor: pointer; letter-spacing: .03em; }
+      .opt:focus-visible { outline: 2px solid var(--gold); }
+      .opt.right { background: #3f8f4f; border-color: #3f8f4f; }
+      .opt.wrong { background: #8a2a1e; border-color: #8a2a1e; }
+      .opt:disabled { cursor: default; }
+      .opt kbd { font: 600 .65rem/1 system-ui, sans-serif; color: var(--muted); margin-right: 6px; vertical-align: 2px; }
+      @media (hover: none) { .opt kbd { display: none; } }
+      .hearts { color: var(--bad); letter-spacing: 2px; }
+      .flash { color: var(--good); font: 700 .95rem/1.3 system-ui, sans-serif; min-height: 1.3em; text-align: center; }
+      .flash.bad { color: var(--bad); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="back" href="/">&larr; Games</a>
+      <h1>Word Chain</h1>
+      <button class="ghost" id="newBtn">Restart</button>
+    </header>
+    <div class="bar">
+      <div class="stats"><span>Links <b id="score">0</b></span><span class="hearts" id="hearts" aria-label="Lives"></span></div>
+      <div class="stats"><span>Best <b id="best">0</b></span></div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="trail" id="trail"></div>
+      <div class="cur" id="cur"></div>
+      <div class="timer"><div id="bar"></div></div>
+      <div class="opts" id="opts"></div>
+      <div class="flash" id="flash" aria-live="polite"></div>
+      <div class="overlay" id="overlay">
+        <div class="panel"><h2 id="oTitle">Word Chain</h2><p id="oMsg">Pick the word that joins onto the end of the big word to make a new word or phrase. SUN → FLOWER (sunflower) → POT (flowerpot)… Be quick before the bar runs out!</p><button class="btn" id="go">Play</button></div>
+      </div>
+    </div>
+    <script>
+      (() => {
+        const DATA = {"g":{"sun":["burn","day","flower","glasses","light","rise","screen","set","shine"],"flower":["bed","girl","pot","power","shop"],"pot":["holder","hole","luck","roast"],"hole":["punch"],"light":["bulb","house","switch","weight","year"],"house":["boat","fly","hold","keeper","party","plant","work"],"boat":["house","yard"],"work":["book","force","out","place","shop"],"out":["break","cast","come","door","fit","law","line","put","side"],"side":["car","kick","line","show","walk"],"walk":["man","out","way"],"way":["point","side"],"book":["case","end","mark","shelf","store","worm"],"shelf":["life"],"mark":["down","up"],"down":["hill","load","pour","stairs","town"],"town":["hall","house","ship"],"hall":["mark","way"],"fire":["alarm","ball","fighter","fly","man","place","truck","wood","work"],"place":["holder","mat"],"ball":["boy","game","park","point","room"],"room":["key","mate","service"],"game":["day","plan","play","show"],"play":["book","ground","house","list","mate","off","time"],"ground":["breaking","floor","hog","work"],"time":["keeper","line","out","table","zone"],"line":["backer","man","up"],"up":["date","load","side","stairs","town"],"star":["board","dust","fish","light","ship"],"fish":["bone","bowl","hook","net","tank"],"bowl":["game"],"tank":["top"],"bone":["dry","head","yard"],"yard":["sale","stick","work"],"head":["ache","band","light","line","phone","quarter","room","stand"],"band":["stand","wagon","width"],"phone":["book","call","case"],"case":["book","load","work"],"foot":["ball","hold","note","path","print","step"],"print":["out"],"step":["dad","father","ladder","mother"],"note":["book","pad"],"pad":["lock"],"lock":["box","down","smith"],"box":["car","office","spring"],"car":["pool","port","seat","wash"],"pool":["side","table"],"table":["cloth","spoon","top"],"top":["hat","soil"],"hat":["box","trick"],"rain":["bow","check","coat","drop","fall","forest","storm"],"bow":["tie"],"coat":["rack","room"],"drop":["box","down"],"snow":["ball","board","day","fall","flake","man","storm"],"board":["game","room","walk"],"moon":["beam","light","shine","walk"],"back":["bone","door","fire","ground","hand","pack","stage","yard"],"pack":["age","rat"],"door":["bell","knob","man","mat","step","way"],"bell":["boy","hop"],"hand":["bag","ball","book","made","rail","shake","writing"],"shake":["down"],"bag":["pipe"],"air":["bag","craft","line","mail","plane","port"],"port":["hole"],"mail":["box","man"],"water":["bottle","color","fall","front","melon","proof"],"fall":["back","out"],"melon":[],"proof":["read"],"butter":["cup","fly","milk","scotch"],"fly":["paper","trap","wheel"],"cup":["board","cake","holder"],"cake":["walk"],"milk":["man","shake"],"cheese":["board","burger","cake"],"pan":["cake","handle"],"pancake":[],"ear":["drum","muffs","phone","ring","wax"],"ring":["master","side","tone"],"drum":["beat","roll","stick"],"stick":["man","shift"],"key":["board","chain","hole","note","pad","stone"],"chain":["link","mail","saw"],"stone":["age","wall","work"],"wall":["flower","paper"],"paper":["back","boy","clip","route","weight","work"],"clip":["board"],"sea":["food","gull","horse","shell","side","weed"],"shell":["fish"],"horse":["back","play","power","shoe"],"shoe":["box","horn","lace","string"],"lace":[],"power":["house","line","plant","point"],"gold":["fish","mine","rush","smith"],"mine":["field","shaft"],"field":["goal","trip","work"],"tooth":["ache","brush","paste","pick"],"brush":["fire","stroke"],"pick":["axe","pocket","up"],"pocket":["book","knife","money"],"money":["bag","box"],"night":["club","fall","gown","light","mare","stand","time"],"club":["house"],"super":["bowl","glue","hero","man","market","moon","star"],"market":["place"]},"u":{"sun":["back","beam","beat","bed","bow","down","dry","fish","hat","proof","room","star","stone","stroke","trap","up"],"flower":["age"],"pot":["age","boy","head","hook","house","line","man","shop","stone","table"],"light":["plane","proof","ship","wood"],"house":["boy","break","breaking","coat","craft","father","front","holder","line","man","master","mate","mother","room","top"],"boat":["hook","load","man"],"work":["bag","boat","box","day","girl","horse","house","load","man","master","mate","print","room","table","top","up"],"out":["age","back","backer","beam","board","box","breaking","burn","call","date","drop","fall","field","fire","fish","fly","foot","handle","house","kick","man","master","night","office","place","plan","play","point","port","pour","power","punch","read","ring","roll","rush","saw","set","shine","spring","stand","step","stroke","top","trick","walk","wash","weed","work","writing"],"side":["band","board","check","hill","light","lock","man","note","path","step","stroke","wall","way","wheel"],"walk":["up"],"way":["board","mark"],"book":["keeper","light","man","rack","shop","stand","work"],"shelf":["room"],"mark":["man"],"down":["beat","bow","cast","come","fall","field","force","hole","light","link","pipe","play","rush","shift","side","stage","stroke","time","wash","zone"],"hall":["stand"],"fire":["back","board","boat","box","break","hall","house","light","lock","mark","pan","pot","power","proof","room","screen","ship","side","stone","storm","trap","wall","water","weed","worm"],"place":["kick","man"],"ball":["flower","up","yard"],"game":["keeper"],"play":["back","date","day","down","field","girl","room","writing"],"ground":["age","fish","man","out","water","wood"],"time":["work"],"line":["age"],"up":["beat","bow","break","breaking","cast","come","dry","end","field","front","hand","hill","hold","holder","light","link","lock","market","rise","roll","rush","set","shift","spring","stage","stand","step","stroke","tie","time"],"star":["flower","ring","shine","stone"],"fish":["ball","burger","cake","line","way","worm"],"tank":["age","ship"],"bone":["fish","set"],"yard":["age","man","master"],"head":["age","board","case","cheese","cloth","end","fish","lock","man","mark","master","note","rail","ring","set","shake","ship","spring","stick","stone","wall","water","way","work"],"band":["age","box","fish","master","mate","saw","shell"],"case":["man","mate","worm"],"foot":["age","bag","board","boy","cloth","fall","hill","light","man","mark","muffs","pad","stone","wall","way","work"],"print":["head","wheel"],"note":["case","paper"],"pad":["saw"],"lock":["age","house","keeper","man","out","pick","set","step","up"],"box":["ball","board","fish","keeper","room","wood"],"car":["boy","cake","case","hop","line","load","lock","man","mine","net","phone","rack","rat","table","top"],"pool":["hall","room"],"table":["mate"],"top":["coat","kick","line","man","side","stone","work"],"hat":["band","brush","check","rack","stand"],"rain":["band","date","out","proof","wash","water"],"bow":["front","head","line","man","pot","saw","string"],"coat":["stand"],"drop":["cloth","fly","head","kick","light","lock","out","stone"],"snow":["bell","brush","drop","field","line","pack","shoe"],"board":["man"],"moon":["bow","cake","dust","fish","flower","port","rise","set","stone"],"back":["ache","band","beat","board","breaking","burn","cast","check","cloth","date","down","drop","fall","field","fit","house","light","list","load","out","room","rush","saw","seat","set","side","stairs","stroke","up","wash","water","wood","work"],"pack":["board","cloth","horse","man","wax","way"],"door":["case","keeper","stone","yard"],"bell":["flower","man"],"hand":["bell","car","craft","hold","list","off","out","phone","pick","play","print","roll","saw","set","spring","stand","stroke","wheel","work"],"shake":["out","up"],"bag":["house","man","wash","worm"],"air":["board","boat","brush","check","date","drop","field","head","hole","lock","man","park","play","power","proof","shaft","ship","show","side","time","way"],"port":["age","end","fire","house","man","side"],"mail":["bag","car","room"],"water":["age","bed","craft","glasses","head","line","man","mark","power","side","way","weed","wheel","work"],"fall":["board","fish","off"],"proof":["room"],"butter":["ball","fish","weed"],"fly":["back","boat","book","boy","hand","man","off","screen","way","weight"],"cup":["head","man"],"milk":["fish","weed","wood"],"cheese":["cloth","wood"],"pan":["ache","door","fish","pipe","stick","table","tie"],"ear":["ache","ball","drop","lock","mark","pick","stone","worm"],"ring":["bone","man","stand","way","work","worm"],"drum":["fire","fish","head"],"stick":["ball","handle","out","up","weed","work"],"key":["line","punch","ring","set","stroke","way"],"chain":["fall","man","wheel","work"],"stone":["boat","break","cast","fish","fly","ground","hand","horse","wash"],"wall":["board","fish"],"paper":["backer","board","girl","knife"],"sea":["bag","bed","board","bottle","craft","floor","front","hog","line","man","mark","plane","port","rat","ring","wall","water","way","worm"],"shell":["back","fire","proof","work"],"horse":["box","car","fly","man","way","weed"],"shoe":["pack","shine"],"lace":["wood","work"],"power":["boat","play"],"gold":["field","stick","stone","tone","work"],"mine":["stone"],"field":["craft","stone"],"tooth":["fish","shell","wash"],"brush":["back","mark","off","up","wheel","wood","work"],"pick":["back","lock","off","proof"],"money":["man"],"night":["fire","life","side","stick"],"club":["bed","foot","hand","head","man","master","room","rush"],"super":["board","car","club","fit","food","light","load","plane","port","power","sale","screen","show","store","string","truck","weed"]},"p":["sun day","flower girl","flower power","flower shop","pot roast","hole punch","light switch","light year","house party","walk man","shelf life","fire alarm","place mat","ball boy","room key","room service","game day","game plan","game show","ground floor","time zone","fish tank","bowl game","tank top","bone dry","yard sale","phone book","phone call","phone case","step dad","box office","box spring","car seat","pool table","top hat","hat trick","bow tie","drop box","drop down","snow day","board game","water bottle","cup holder","stick shift","key chain","chain link","chain mail","stone age","paper route","power line","power plant","power point","gold mine","gold rush","field goal","field trip","brush stroke","pocket money","money box","night light"]}
+        const G = DATA.g, UNSAFE = DATA.u
+        const ALL = [...new Set([...Object.keys(G), ...Object.values(G).flat()])]
+        const STARTS = Object.keys(G).filter(w => G[w].length >= 2)
+        const $ = id => document.getElementById(id)
+        let cur, answer, score, lives, state = 'menu', tStart, tLen, raf, trail, used
+        let best = Number(localStorage.getItem('wc.best.v1') || 0)
+        const pick = a => a[Math.floor(Math.random() * a.length)]
+
+        function start() {
+          score = 0; lives = 3; trail = []; used = new Set(); state = 'play'
+          $('overlay').classList.add('hidden'); $('score').textContent = 0; hearts()
+          cur = pick(STARTS); round()
+        }
+        function hearts() { $('hearts').textContent = '♥'.repeat(lives) + '♡'.repeat(3 - lives) }
+        function round() {
+          used.add(cur)
+          const nexts = G[cur]
+          const withMore = nexts.filter(w => G[w] && G[w].length && !used.has(w))
+          answer = withMore.length && Math.random() < .8 ? pick(withMore) : pick(nexts)
+          const bad = new Set([...nexts, ...(UNSAFE[cur] || []), cur])
+          const pool = ALL.filter(w => !bad.has(w))
+          const opts = [answer]
+          while (opts.length < 4) { const w = pick(pool); if (!opts.includes(w)) opts.push(w) }
+          opts.sort(() => Math.random() - .5)
+          $('cur').innerHTML = cur + '<small>+ which word?</small>'
+          $('trail').textContent = trail.slice(-6).join(' → ')
+          $('opts').innerHTML = opts.map((w, i) => `<button class="opt" data-w="${w}"><kbd>${i + 1}</kbd>${w}</button>`).join('')
+          tLen = Math.max(2600, 6000 - score * 160); tStart = performance.now()
+          cancelAnimationFrame(raf); tick()
+        }
+        function tick() {
+          if (state !== 'play') return
+          const left = 1 - (performance.now() - tStart) / tLen
+          const bar = $('bar'); bar.style.transform = `scaleX(${Math.max(0, left)})`; bar.classList.toggle('low', left < .3)
+          if (left <= 0) return choose(null)
+          raf = requestAnimationFrame(tick)
+        }
+        function choose(w) {
+          if (state !== 'play') return
+          state = 'wait'; cancelAnimationFrame(raf)
+          const btns = [...document.querySelectorAll('.opt')]
+          btns.forEach(b => { b.disabled = true; if (b.dataset.w === answer) b.classList.add('right'); else if (b.dataset.w === w) b.classList.add('wrong') })
+          const f = $('flash')
+          if (w === answer) {
+            score++; $('score').textContent = score
+            f.className = 'flash'; f.textContent = (isWord(cur, answer) ? cur + answer : cur + ' ' + answer).toUpperCase() + '!'
+          } else {
+            lives--; hearts()
+            f.className = 'flash bad'; f.textContent = (w ? 'Nope. ' : "Time's up! ") + 'It was ' + (isWord(cur, answer) ? cur + answer : cur + ' ' + answer).toUpperCase()
+          }
+          trail.push(cur)
+          setTimeout(() => {
+            f.textContent = ''
+            if (lives <= 0) return end()
+            state = 'play'
+            if (w === answer && G[answer] && G[answer].length && !used.has(answer)) cur = answer
+            else { const fresh = STARTS.filter(x => !used.has(x)); cur = pick(fresh.length ? fresh : STARTS); trail.push('…') }
+            round()
+          }, w === answer ? 700 : 1500)
+        }
+        const PHRASES = new Set(DATA.p)
+        function isWord(a, b) { return !PHRASES.has(a + ' ' + b) }
+        function end() {
+          state = 'over'
+          const nb = score > best; if (nb) { best = score; localStorage.setItem('wc.best.v1', best); $('best').textContent = best }
+          $('oTitle').textContent = 'Chain over'
+          $('oMsg').textContent = 'You made ' + score + (score === 1 ? ' link.' : ' links.') + (nb && score ? ' New best!' : ' Best ' + best + '.')
+          $('go').textContent = 'Play again'; $('overlay').classList.remove('hidden'); $('go').focus()
+        }
+        $('opts').addEventListener('click', e => { const b = e.target.closest('.opt'); if (b) choose(b.dataset.w) })
+        document.addEventListener('keydown', e => {
+          if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
+          if (/^[1-4]$/.test(e.key) && state === 'play') { const b = document.querySelectorAll('.opt')[Number(e.key) - 1]; if (b) choose(b.dataset.w) }
+          else if (e.key === 'Enter' && (state === 'menu' || state === 'over') && document.activeElement !== $('go')) start()
+        })
+        $('go').addEventListener('click', start)
+        $('newBtn').addEventListener('click', start)
+        document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') { tStart = performance.now() } })
+        $('best').textContent = best; $('cur').textContent = 'sun'
+      })()
+    </script>
+    <script src="/feedback.js" defer></script>
+  </body>
+</html>
