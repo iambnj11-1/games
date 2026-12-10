@@ -12,7 +12,8 @@
 //                       d-pad/stick keys repeat while held, like a held keyboard key
 //                       (data-repeat-ms="110" sets the speed, data-repeat-ms="0" turns it off)
 //   data-start="#pauseBtn"  Start button clicks the first visible match
-//   data-board="#board"     outside menus the ring starts in the middle of this element
+//   data-board="#board"     outside menus the ring starts in the middle of this element, stays at the
+//                           same spot when the board redraws, and hides while nothing can be pressed
 // Mark buttons in the page with:
 //   data-pad-back       B button clicks it (for example Resume or Back in a menu)
 //   data-pad-default    where the focus ring starts in that screen (else .primary, else the first .btn)
@@ -104,7 +105,9 @@
     const cs = getComputedStyle(el)
     return cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity !== 0
   }
-  const FOCUSABLE = 'button,a[href],select,input:not([type=hidden]):not([type=text]):not([type=search]):not([type=email]):not([type=password]),[tabindex]:not([tabindex="-1"]),[data-pad-item]'
+  const FOCUSABLE = 'button,a[href],summary,select,input:not([type=hidden]),textarea,[tabindex]:not([tabindex="-1"]),[data-pad-item]'
+  // text boxes can be reached (A puts the cursor there, type with a keyboard) but never get the ring by default
+  const TYPING = 'textarea,input:not([type]),input[type=text],input[type=search],input[type=email],input[type=password],input[type=number],input[type=tel],input[type=url]'
   // the screen on top: the last visible overlay/dialog, else the whole page
   function scope() {
     const layers = [...document.querySelectorAll('.overlay,[role=dialog],dialog[open],[data-pad-scope]')].filter(el => {
@@ -143,7 +146,7 @@
   // thing on the board. Header buttons (New game, Undo, Back) are never the start, so one stray
   // A press can't wipe a game.
   function pickDefault(list) {
-    const body = list.filter(el => !el.matches('a.back,.fb-link') && !el.closest('header,nav'))
+    const body = list.filter(el => !el.matches('a.back,.fb-link') && !el.matches(TYPING) && !el.closest('header,nav'))
     return list.find(el => el.matches('[data-pad-default]')) || list.find(el => el.matches('[autofocus]')) ||
       (!scope() && boardMiddle(list)) ||
       body.find(el => el.matches('.btn.primary,.btn-primary,.primary')) || body.find(el => el.matches('.btn:not(.ghost)')) ||
@@ -167,31 +170,34 @@
     if (current && list.includes(current)) return false
     const sc = scope()
     let pick = null
-    if (lastPos && sc === lastScope) {
+    const boardGame = !!opt('board') // only board games keep the ring's spot; other pages are separate screens
+    if (boardGame && lastPos && sc === lastScope) {
       let bd = Infinity
       for (const el of list) {
-        if (el.matches('a.back,.fb-link') || el.closest('header,nav')) continue
+        if (el.matches('a.back,.fb-link') || el.matches(TYPING) || el.closest('header,nav')) continue
         const c = center(el.getBoundingClientRect()), d = Math.hypot(c.x - lastPos.x, c.y - lastPos.y)
         if (d < bd) { bd = d; pick = el }
       }
     }
-    if (!pick && lastPos && sc === lastScope) {
+    if (boardGame && !pick && lastPos && sc === lastScope) {
       // nothing on the board can be pressed right now (e.g. the computer is playing):
       // hide the ring instead of parking it on New game, so a stray A does nothing
       if (current) setFocus(null)
       return true
     }
     setFocus(pick || pickDefault(list) || null)
-    autoPicked = true
+    autoPicked = pick ? 'spot' : 'default'
     return true
   }
-  // the ring was parked on a header/footer link only because nothing else could be pressed
-  // (e.g. while the computer plays): move it back to the board once something can
+  // Until the player moves it, a ring placed on the screen's default button follows the default:
+  // screens that slide in (or turn on their buttons a moment later) end up on the right button.
+  // A ring parked on a header/footer link also moves back to the board once something can be pressed.
   const parked = el => el && el.matches('a.back,.fb-link,header *,nav *')
   function unpark(list) {
-    if (!autoPicked || !parked(current)) return
+    if (!autoPicked) return
+    if (autoPicked === 'spot' && !parked(current)) return
     const better = pickDefault(list)
-    if (better && !parked(better)) setFocus(better)
+    if (better && better !== current && (autoPicked === 'default' || !parked(better))) { setFocus(better); autoPicked = 'default' }
   }
   const center = r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 })
   function move(dir) {
@@ -222,6 +228,7 @@
     if (!list.length) return
     ensureFocus(list)
     if (!current) return
+    if (current.matches(TYPING)) { current.focus(); return }
     if (current.matches('select')) { current.selectedIndex = (current.selectedIndex + 1) % current.options.length; current.dispatchEvent(new Event('change', { bubbles: true })); return }
     if (current.dataset.padKey) { // element that reacts to a key instead of a click (e.g. Simon pads)
       const key = current.dataset.padKey
@@ -243,7 +250,8 @@
     if (el) { el.click(); return true }
     return false
   }
-  const back = () => clickFirst('[data-pad-back]')
+  // B: press the screen's [data-pad-back] button, else send Escape (closes most dialogs)
+  const back = () => clickFirst('[data-pad-back]') || (current || document).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }))
 
   // ---------- keyboard bridge for games with keyboard controls ----------
   const sentDown = new Set()
