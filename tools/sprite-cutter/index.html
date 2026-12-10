@@ -56,11 +56,17 @@
       .empty { color: var(--muted); padding: 40px 20px; text-align: center; }
       .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
       .item { background: #0f1014; border: 1px solid var(--line); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
-      .item.off { opacity: .4; }
       .item .pic { height: 110px; display: grid; place-items: center; border-radius: 6px; }
       .item .pic canvas { max-width: 100%; max-height: 104px; }
       .item .meta { display: flex; gap: 6px; align-items: center; font-size: .75rem; color: var(--muted); }
       .item .meta .grow { flex: 1; }
+      .item { position: relative; }
+      .item .pic { cursor: pointer; }
+      .item .x { position: absolute; top: 4px; right: 4px; z-index: 1; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: #000b; color: #fff; font: 700 14px/1 system-ui; cursor: pointer; }
+      .item .x:hover { background: #c0392b; }
+      .item.off .x:hover { background: var(--gold); color: #17130a; }
+      .item.off { opacity: .45; }
+      .item.off .pic canvas { filter: grayscale(1); }
       .item input[type=text] { width: 100%; font-size: .85rem; padding: 5px 7px; }
       .item .no { color: var(--gold); font-weight: 700; }
       details { font-size: .88rem; }
@@ -125,6 +131,13 @@
               <option value="128">128 px</option>
               <option value="64">64 px</option>
             </select></label>
+          <label class="check" style="justify-content:space-between">File type
+            <select id="fmt">
+              <option value="webp">WebP (smaller, for the web)</option>
+              <option value="png">PNG</option>
+            </select></label>
+          <label class="row" id="qRow">WebP quality <output id="qOut">90</output>
+            <input type="range" id="quality" min="50" max="100" value="90" /></label>
           <label class="check"><input type="checkbox" id="sheetOut" /> Also make one combined spritesheet + JSON</label>
           <div class="bar" style="margin-top:8px">
             <button class="btn" id="zipBtn" disabled>Download all (zip)</button>
@@ -139,8 +152,8 @@
               <li>Drop your picture (or many) in the box above.</li>
               <li>Look at the big preview: the background should be gone (checker pattern).</li>
               <li>If some background is left, press <b>Pick from picture</b> and click it, or move <b>How much background to remove</b>.</li>
-              <li>Type a name under each sprite. Untick any you don't want.</li>
-              <li>Press <b>Download all (zip)</b>. Unzip it and put the PNGs in your game.</li>
+              <li>Throw away the ones you don't want: click the ✕ (or the sprite, or its box in the big picture). Type a name under the good ones.</li>
+              <li>Press <b>Download all (zip)</b>. Unzip it and put the pictures in your game.</li>
             </ol>
           </details>
           <details>
@@ -175,9 +188,9 @@
         </div>
         <div class="panel">
           <div class="bar" style="margin-bottom:8px">
-            <h2 class="grow" style="margin:0">Sprites found: <span id="count">0</span></h2>
-            <button class="btn ghost" id="allOn">Tick all</button>
-            <button class="btn ghost" id="allOff">Untick all</button>
+            <h2 class="grow" style="margin:0">Sprites: <span id="count">0</span></h2>
+            <button class="btn ghost" id="allOn">Keep all</button>
+            <button class="btn ghost" id="allOff">Throw all away</button>
           </div>
           <div class="items" id="items"></div>
         </div>
@@ -516,26 +529,40 @@
     }
     function renderItems() {
       const box = $('items'); box.innerHTML = ''
-      const all = allItems()
-      $('count').textContent = all.length
-      $('zipBtn').disabled = !all.some(it => it.st.on)
+      updateCount()
       const sh = S.sheets[S.cur]
       if (!sh) return
       sh.items.forEach((it, n) => {
         const d = document.createElement('div'); d.className = 'item' + (it.st.on ? '' : ' off')
-        const pic = document.createElement('div'); pic.className = 'pic ' + bgClass()
+        const pic = document.createElement('div'); pic.className = 'pic ' + bgClass(); pic.title = 'Click to keep or throw away'
         const c = document.createElement('canvas'); c.width = it.w; c.height = it.h; c.getContext('2d').drawImage(it.canvas, 0, 0)
         pic.appendChild(c)
+        const x = document.createElement('button'); x.className = 'x'; x.type = 'button'
         const name = document.createElement('input'); name.type = 'text'; name.value = it.st.name; name.setAttribute('aria-label', 'Sprite name')
         name.oninput = () => { it.st.name = name.value }
         const meta = document.createElement('div'); meta.className = 'meta'
         meta.innerHTML = `<span class="no">#${n + 1}</span><span class="grow">${it.w}×${it.h}</span>`
-        const on = document.createElement('input'); on.type = 'checkbox'; on.checked = it.st.on; on.title = 'Keep this one'
-        on.onchange = () => { it.st.on = on.checked; d.className = 'item' + (on.checked ? '' : ' off'); renderPreview(); $('zipBtn').disabled = !allItems().some(i => i.st.on) }
+        const on = document.createElement('input'); on.type = 'checkbox'; on.title = 'Keep this one'; on.setAttribute('aria-label', 'Keep sprite ' + (n + 1))
+        const show = () => {
+          on.checked = it.st.on; d.className = 'item' + (it.st.on ? '' : ' off')
+          x.textContent = it.st.on ? '✕' : '↺'; x.title = it.st.on ? 'Throw this one away' : 'Bring it back'; x.setAttribute('aria-label', x.title)
+          name.disabled = !it.st.on
+        }
+        const set = v => { it.st.on = v; show(); renderPreview(); updateCount() }
+        on.onchange = () => set(on.checked)
+        x.onclick = () => set(!it.st.on)
+        pic.onclick = () => set(!it.st.on)
+        show()
         meta.appendChild(on)
-        d.append(pic, meta, name)
+        d.append(x, pic, meta, name)
         box.appendChild(d)
       })
+    }
+    function updateCount() {
+      const all = allItems(), kept = all.filter(i => i.st.on).length
+      $('count').textContent = all.length ? `keeping ${kept} of ${all.length}` : '0'
+      $('zipBtn').disabled = !kept
+      $('zipBtn').textContent = kept ? `Download ${kept} kept (zip)` : 'Download (zip)'
     }
     const allItems = () => S.sheets.flatMap(sh => sh.items || [])
     const bgClass = () => 'bg-' + $('bgSel').value
@@ -549,11 +576,13 @@
       const cx = c.getContext('2d'); cx.imageSmoothingQuality = 'high'; cx.drawImage(it.canvas, 0, 0, c.width, c.height)
       return c
     }
-    const toPng = c => new Promise(ok => c.toBlob(b => b.arrayBuffer().then(a => ok(new Uint8Array(a))), 'image/png'))
+    // WebP keeps transparency. A browser that can't make WebP (older Safari) hands back PNG instead: we notice and name files .png.
+    const encode = (c, fmt, q) => new Promise(ok => c.toBlob(b => b.arrayBuffer().then(a => ok({ data: new Uint8Array(a), ext: b.type === 'image/webp' ? 'webp' : 'png' })), 'image/' + fmt, q))
     const cleanName = s => (s || 'sprite').trim().replace(/\.png$/i, '').replace(/[^\w\- ]+/g, '').replace(/\s+/g, '_') || 'sprite'
 
     async function download() {
-      const max = +$('maxSize').value
+      const max = +$('maxSize').value, fmt = $('fmt').value, q = +$('quality').value / 100
+      let fellBack = false
       const chosen = allItems().filter(it => it.st.on)
       if (!chosen.length) return
       status('Packing…')
@@ -563,12 +592,16 @@
         while (used.has(n.toLowerCase())) n = cleanName(it.st.name) + '_' + k++
         used.add(n.toLowerCase())
         const c = sized(it, max)
-        files.push({ name: n + '.png', data: await toPng(c) })
+        const e = await encode(c, fmt, q)
+        if (e.ext !== fmt) fellBack = true
+        files.push({ name: n + '.' + e.ext, data: e.data })
         frames.push({ name: n, c })
       }
       if ($('sheetOut').checked) {
         const { canvas, json } = packSheet(frames)
-        files.push({ name: 'spritesheet.png', data: await toPng(canvas) })
+        const e = await encode(canvas, fmt, q)
+        json.meta.image = 'spritesheet.' + e.ext
+        files.push({ name: json.meta.image, data: e.data })
         files.push({ name: 'spritesheet.json', data: new TextEncoder().encode(JSON.stringify(json, null, 2)) })
       }
       const zip = makeZip(files)
@@ -577,7 +610,7 @@
       a.href = URL.createObjectURL(zip); a.download = base + '_sprites.zip'
       document.body.appendChild(a); a.click(); a.remove()
       setTimeout(() => URL.revokeObjectURL(a.href), 10000)
-      status(`Saved ${chosen.length} sprite${chosen.length > 1 ? 's' : ''}${$('sheetOut').checked ? ' + spritesheet' : ''}.`)
+      status(`Saved ${chosen.length} sprite${chosen.length > 1 ? 's' : ''}${$('sheetOut').checked ? ' + spritesheet' : ''}${fellBack ? '. This browser cannot make WebP, so they are PNG (try Chrome or Edge).' : '.'}`)
     }
 
     // shelf packing; JSON in the common "hash" format (works with Phaser, PixiJS, TexturePacker readers)
@@ -666,7 +699,14 @@
     $('autoBtn').onclick = () => { const sh = S.sheets[S.cur]; if (sh) { sh.keys = [autoKey(sh)]; runAll(true) } }
     $('preview').addEventListener('click', e => {
       const sh = S.sheets[S.cur]
-      if (!sh || !S.picking) return
+      if (!sh) return
+      if (!S.picking) {
+        const r0 = e.target.getBoundingClientRect()
+        const px = (e.clientX - r0.left) / r0.width * sh.w, py = (e.clientY - r0.top) / r0.height * sh.h
+        const hit = (sh.items || []).filter(i => px >= i.x && px < i.x + i.w && py >= i.y && py < i.y + i.h).sort((a, b) => a.w * a.h - b.w * b.h)[0]
+        if (hit) { hit.st.on = !hit.st.on; renderPreview(); renderItems() }
+        return
+      }
       const r = e.target.getBoundingClientRect()
       const x = Math.floor((e.clientX - r.left) / r.width * sh.w), y = Math.floor((e.clientY - r.top) / r.height * sh.h)
       // average a small 5x5 patch so one JPEG speck doesn't decide
@@ -683,6 +723,8 @@
     $('allOn').onclick = () => { allItems().forEach(i => i.st.on = true); renderPreview(); renderItems() }
     $('allOff').onclick = () => { allItems().forEach(i => i.st.on = false); renderPreview(); renderItems() }
     $('zipBtn').onclick = download
+    const fmtUi = () => { $('qRow').hidden = $('fmt').value !== 'webp'; $('qOut').textContent = $('quality').value }
+    $('fmt').onchange = fmtUi; $('quality').oninput = fmtUi; fmtUi()
     // test hook for automated checks
     window.__sc = { S, addFiles, settings, processSheet, makeZip, packSheet }
     renderKeys()
