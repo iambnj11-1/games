@@ -5,6 +5,7 @@ All of B's browser games, served at **https://games.bnjcs.xyz**. Each game lives
 | Folder | URL | What it is |
 | --- | --- | --- |
 | `concrete-kings/` | `/concretekings/` | Street-noir deckbuilder (React + Vite project) |
+| `south-cannon-kings/` | `/southcannonkings/` | Turn-based squad tactics on a grid (React + Vite project) |
 | `snake/` | `/snake/` | Snake, one HTML file |
 | `memory/` | `/memory/` | Memory card matching, one HTML file |
 | `dominoes/` | `/dominoes/` | Dominoes vs the computer, one HTML file |
@@ -34,9 +35,16 @@ Files at the root:
 ```
 npm run build        # builds every game into dist/
 npx serve dist       # or any static server, then open the address it prints
-npm test             # Concrete Kings tests
+npm test             # Concrete Kings and South Cannon Kings tests
 ```
 Concrete Kings on its own: `cd concrete-kings && npm install && npm run dev`. Its README has more, including the balance sim.
+
+## South Cannon Kings (squad tactics)
+- Folder `south-cannon-kings/`, served at `/southcannonkings/`. Run it on its own: `cd south-cannon-kings && npm install && npm run dev`.
+- All numbers and content (crew stats, enemy types, the 4 maps, armory prices) are in `src/game/data.js`. Maps are drawn with letters, the legend is at the top of the map list.
+- Rules (moving, cover, hit chance, shooting) are in `src/game/rules.js`, the enemy brain in `src/game/ai.js`, the HQ/campaign and saves in `src/game/campaign.js`.
+- Saves: `sck.campaign.v1` (current campaign, saved after every move) and `sck.memorial.v1` (fallen crew, kept across campaigns).
+- Art is stand-in for now: crew and enemy portraits borrowed from Concrete Kings, op pictures from the old South Cannon Kings repo.
 
 ## Who's the Rat? (online game)
 - Page: `whos-the-rat/` (`index.html`, `style.css`, `game.js`). Map, rooms, chores and rules numbers: `whos-the-rat/shared.js` (used by both the page and the server).
