@@ -176,7 +176,7 @@ describe('campaign', () => {
     const c = launch(newCampaign())
     c.battle.units.filter(u => u.side === 'crew').forEach(u => { u.alive = false })
     c.battle.phase = 'lost'
-    expect(finishBattle(c).campaign.over).toBe('lost')
+    expect(finishBattle({ ...c, cash: 0 }).campaign.over).toBe('lost')
   })
   it('upgrades cost cash and change stats', () => {
     let c = { ...newCampaign(), cash: 1000 }
@@ -184,5 +184,97 @@ describe('campaign', () => {
     expect(c.cash).toBe(600)
     const b = launch(c).battle
     expect(b.units.find(u => u.id === 'mack').maxHp).toBe(12)
+  })
+})
+
+// ---------- release 2 ----------
+import { doOverwatch, doSkill, chargeTargets, startCrewTurn, crewUnit } from '../src/game/rules.js'
+import { hire, toggleSquad, squadFor, layLow, migrate, isReady } from '../src/game/campaign.js'
+
+describe('overwatch', () => {
+  it('a crew member on overwatch shoots an enemy walking into view', () => {
+    const s0 = arena(['.........', '....M....', '.........', '.........', '.........', '....g....'], 3)
+    let s = doOverwatch(s0, 'mack').state
+    expect(s.units.find(u => u.id === 'mack').overwatch).toBe(true)
+    s = { ...s, phase: 'enemy' }
+    const r = doMove(s, 'goon1', 4, 3)
+    expect(r.events.some(e => e.type === 'shot' && e.watch)).toBe(true)
+    const m = r.state.units.find(u => u.id === 'mack')
+    expect(m.overwatch).toBe(false)
+    expect(m.ammo).toBe(2)
+  })
+})
+
+describe('skills', () => {
+  const withRole = (s, id, role) => ({ ...s, units: s.units.map(u => (u.id === id ? { ...u, ...crewUnit({ id, name: u.name, role, leader: false, kills: 0 }), x: u.x, y: u.y } : u)) })
+  it('Aim adds +20% to the next shot', () => {
+    let s = withRole(arena(['..g..', '..h..', '.....', '.....', '..M..']), 'mack', 'Shooter')
+    const before = shotInfo(s, s.units.find(u => u.id === 'mack'), s.units.find(u => u.id === 'goon1')).hit
+    s = doSkill(s, 'mack').state
+    const m = s.units.find(u => u.id === 'mack')
+    expect(m.ap).toBe(1)
+    expect(shotInfo(s, m, s.units.find(u => u.id === 'goon1')).hit).toBe(before + 20)
+    expect(doSkill(s, 'mack').state).toBe(s) // on cooldown
+  })
+  it('Sprint gives an extra action, cooldown counts down each turn', () => {
+    let s = withRole(arena(['..g..', '.....', '..M..']), 'mack', 'Runner')
+    s = doSkill(s, 'mack').state
+    expect(s.units.find(u => u.id === 'mack').ap).toBe(3)
+    s = startCrewTurn({ ...s, phase: 'enemy' })
+    expect(s.units.find(u => u.id === 'mack').cool).toBe(2)
+  })
+  it('Patch heals 4, twice per op', () => {
+    let s = withRole(arena(['g....', '.....', '..M..']), 'mack', 'Fixer')
+    s = { ...s, units: s.units.map(u => (u.id === 'mack' ? { ...u, hp: 1 } : u)) }
+    s = doSkill(s, 'mack').state
+    expect(s.units.find(u => u.id === 'mack').hp).toBe(5)
+    expect(s.units.find(u => u.id === 'mack').uses).toBe(1)
+  })
+  it('Charge runs next to an enemy and hits, ignoring cover', () => {
+    const s = withRole(arena(['..g..', '..h..', '.....', '.....', '..M..']), 'mack', 'Muscle')
+    const c = chargeTargets(s, s.units.find(u => u.id === 'mack'))
+    expect(c[0].info.hit).toBe(90)
+    const r = doSkill(s, 'mack', 'goon1')
+    const m = r.state.units.find(u => u.id === 'mack')
+    expect(Math.max(Math.abs(m.x - 2), Math.abs(m.y - 0))).toBe(1)
+    expect(m.ap).toBe(0)
+    expect(r.events.at(-1).type).toBe('shot')
+  })
+})
+
+describe('crew management', () => {
+  it('hire a recruit of a chosen class', () => {
+    let c = { ...newCampaign(), cash: 600 }
+    c = hire(c, 'Shooter')
+    expect(c.cash).toBe(350)
+    expect(c.crew.at(-1).role).toBe('Shooter')
+    const b = launch(toggleSquad(toggleSquad(c, 'zay'), c.crew.at(-1).id)).battle
+    expect(b.units.some(u => u.role === 'Shooter')).toBe(true)
+  })
+  it('hurt crew sit out, then heal', () => {
+    const c = launch(newCampaign())
+    c.battle.units.find(u => u.id === 'mack').hp = 4
+    c.battle.units.filter(u => u.side === 'enemy').forEach(u => { u.alive = false })
+    c.battle.phase = 'won'
+    let n = finishBattle(c).campaign
+    const mack = n.crew.find(m => m.id === 'mack')
+    expect(isReady(n, mack)).toBe(false)
+    expect(squadFor(n).some(m => m.id === 'mack')).toBe(false)
+    n = layLow(layLow(n))
+    expect(isReady(n, n.crew.find(m => m.id === 'mack'))).toBe(true)
+  })
+  it('losing the whole crew is only game over if you cannot hire', () => {
+    const c = { ...launch(newCampaign()), cash: 300 }
+    c.battle.units.filter(u => u.side === 'crew').forEach(u => { u.alive = false })
+    c.battle.phase = 'lost'
+    expect(finishBattle(c).campaign.over).toBe(null)
+  })
+  it('release 1 saves still load', () => {
+    const old = { v: 1, day: 4, cash: 700, mission: 1, upgrades: {}, crew: [{ id: 'mack', alive: true, kills: 3, ops: 1 }, { id: 'dlo', alive: true, kills: 0, ops: 1 }, { id: 'zay', alive: false, kills: 1, ops: 1 }], battle: null, over: null }
+    const c = migrate(old)
+    expect(c.v).toBe(2)
+    expect(c.crew[0].name).toBe('Mack')
+    expect(c.squad).toEqual(['mack', 'dlo'])
+    expect(launch(c).battle.units.find(u => u.id === 'mack').rank).toBe(1)
   })
 })

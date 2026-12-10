@@ -1,6 +1,6 @@
 // Battle rules. Every function here is pure: it takes a battle state and
 // returns a new one, so the same state + same action always gives the same result.
-import { CREW, ENEMIES, MISSIONS, RULES } from './data.js'
+import { CREW, CLASSES, ENEMIES, MISSIONS, RULES, rankOf } from './data.js'
 
 // ---------- random numbers (seeded, so reloading a save can't re-roll a miss) ----------
 export function roll(state) {
@@ -23,25 +23,37 @@ export const living = (s, side) => s.units.filter(u => u.alive && u.side === sid
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
 
 // ---------- set up a battle ----------
-export function newBattle(missionIndex, crew, upgrades = {}, seed = Date.now() >>> 0) {
+export function skillFields(role) {
+  const k = CLASSES[role] || CLASSES.Muscle
+  return { skill: k.skill, skillName: k.skillName, cool: 0, maxCool: k.cool || 0, uses: k.uses ?? null }
+}
+
+// Turn a crew member (from the campaign) into a battle unit.
+export function crewUnit(member, upgrades = {}) {
+  const base = member.leader ? CREW.find(c => c.id === member.id) : CLASSES[member.role]
+  const rank = rankOf(member.kills || 0)
+  const hp = base.hp + rank + (upgrades.vests ? 2 : 0)
+  const ammo = base.ammo + (upgrades.mags ? 1 : 0)
+  const g = upgrades.guns ? 1 : 0
+  return {
+    id: member.id, side: 'crew', name: member.name, role: member.role, pic: member.pic, rank,
+    hp, maxHp: hp, aim: base.aim + rank * 4, mob: base.mob, dmg: [base.dmg[0] + g, base.dmg[1] + g],
+    ammo, maxAmmo: ammo, armor: 0, ap: RULES.apPerTurn, hidden: false, overwatch: false, steady: false,
+    alive: true, kills: 0, ...skillFields(member.role),
+  }
+}
+
+// squad: crew members from the campaign, in order. They fill the map's
+// crew start spots (M, D, Z) from top-left to bottom-right.
+export function newBattle(missionIndex, squad, upgrades = {}, seed = Date.now() >>> 0) {
   const m = MISSIONS[missionIndex]
   const units = []
+  let spot = 0
   const map = m.map.map((row, y) =>
     [...row].map((ch, x) => {
-      const leader = { M: 'mack', D: 'dlo', Z: 'zay' }[ch]
-      if (leader) {
-        const c = crew.find(c => c.id === leader && c.alive)
-        if (c) {
-          const base = CREW.find(b => b.id === leader)
-          const hp = base.hp + (upgrades.vests ? 2 : 0)
-          units.push({
-            id: leader, side: 'crew', name: base.name, role: base.role, pic: base.pic, x, y,
-            hp, maxHp: hp, aim: base.aim, mob: base.mob,
-            dmg: [base.dmg[0] + (upgrades.guns ? 1 : 0), base.dmg[1] + (upgrades.guns ? 1 : 0)],
-            ammo: base.ammo + (upgrades.mags ? 1 : 0), maxAmmo: base.ammo + (upgrades.mags ? 1 : 0),
-            armor: 0, ap: RULES.apPerTurn, hidden: false, alive: true, kills: 0,
-          })
-        }
+      if (ch === 'M' || ch === 'D' || ch === 'Z') {
+        const member = squad[spot++]
+        if (member) units.push({ ...crewUnit(member, upgrades), x, y })
         return '.'
       }
       const e = ENEMIES[ch]
@@ -165,7 +177,7 @@ export function coverAround(s, x, y) {
 // ---------- shooting ----------
 // Everything that goes into a shot, so the game can show it before you fire.
 // `from` lets the AI ask "what if I stood over there?".
-export function shotInfo(s, shooter, target, from = shooter) {
+export function shotInfo(s, shooter, target, from = shooter, reaction = false) {
   if (!target.alive || target.side === shooter.side) return null
   if (shooter.melee) {
     const adj = Math.max(Math.abs(from.x - target.x), Math.abs(from.y - target.y)) <= 1
@@ -181,8 +193,11 @@ export function shotInfo(s, shooter, target, from = shooter) {
   if (target.hidden) hit -= RULES.hideBonus
   if (d <= RULES.closeRange) hit += RULES.closeBonus
   else if (d > RULES.longRange) hit -= Math.round((d - RULES.longRange) * RULES.longPenalty)
+  if (shooter.steady) hit += RULES.aimBonus
+  if (reaction) hit -= RULES.watchPenalty
   const flanked = !cover
-  const crit = target.hidden ? 0 : RULES.baseCrit + (flanked ? RULES.flankCrit : 0)
+  let crit = target.hidden || reaction ? 0 : RULES.baseCrit + (flanked ? RULES.flankCrit : 0) + (shooter.steady ? RULES.aimBonus : 0)
+  crit = Math.min(100, crit)
   return { hit: clamp(hit), crit, cover, flanked, melee: false, dmg: shooter.dmg, armor: target.armor }
 }
 const clamp = v => Math.max(RULES.minHit, Math.min(RULES.maxHit, Math.round(v)))
@@ -207,8 +222,42 @@ export function doMove(s0, id, x, y) {
   const cost = near.has(k) ? 1 : far.has(k) ? 2 : 0
   if (!cost) return { state: s0, events: [] }
   const path = pathTo(near.has(k) ? near : far, x, y)
-  u.x = x; u.y = y; u.ap -= cost; u.hidden = false
-  return { state: s, events: [{ type: 'move', id, path }] }
+  u.ap -= cost; u.hidden = false
+  const events = []
+  // Walk step by step so crew on overwatch can react.
+  let seg = [path[0]]
+  for (let i = 1; i < path.length; i++) {
+    const p = path[i]
+    u.x = p.x; u.y = p.y
+    seg.push(p)
+    const watcher = u.side === 'enemy' && living(s, 'crew').find(w =>
+      w.overwatch && w.ammo > 0 && dist(w, p) <= RULES.watchRange && shotInfo(s, w, u, w, true))
+    if (!watcher) continue
+    events.push({ type: 'move', id, path: seg })
+    seg = [p]
+    events.push(resolveShot(s, watcher, u, shotInfo(s, watcher, u, watcher, true), { watch: true }))
+    watcher.overwatch = false
+    if (!u.alive) { u.ap = 0; checkEnd(s); return { state: s, events } }
+  }
+  if (seg.length > 1) events.push({ type: 'move', id, path: seg })
+  u.x = x; u.y = y
+  return { state: s, events }
+}
+
+// Roll a shot that has already been checked. Changes s.
+function resolveShot(s, u, t, info, extra = {}) {
+  if (!u.melee && !extra.free) u.ammo -= 1
+  u.steady = false
+  const hit = roll(s) * 100 < info.hit
+  let dmg = 0, crit = false, killed = false
+  if (hit) {
+    crit = roll(s) * 100 < info.crit
+    dmg = Math.max(1, rollInt(s, info.dmg[0], info.dmg[1]) + (crit ? RULES.critBonus : 0) - (t.armor || 0))
+    t.hp = Math.max(0, t.hp - dmg)
+    if (t.hp === 0) { t.alive = false; killed = true; u.kills += 1; t.hidden = false; t.overwatch = false }
+  }
+  s.log.push({ turn: s.turn, from: u.name, to: t.name, hit, dmg, crit, killed })
+  return { type: 'shot', id: u.id, targetId: t.id, hit, dmg, crit, killed, melee: !!(u.melee || extra.melee), chance: info.hit, ...extra }
 }
 
 export function doReload(s0, id) {
@@ -235,19 +284,85 @@ export function doShoot(s0, id, targetId) {
   const info = shotInfo(s, u, t)
   if (!info) return { state: s0, events: [] }
   u.ap = 0
-  if (!u.melee) u.ammo -= 1
   u.hidden = false
-  const hit = roll(s) * 100 < info.hit
-  let dmg = 0, crit = false, killed = false
-  if (hit) {
-    crit = roll(s) * 100 < info.crit
-    dmg = Math.max(1, rollInt(s, info.dmg[0], info.dmg[1]) + (crit ? RULES.critBonus : 0) - (t.armor || 0))
-    t.hp = Math.max(0, t.hp - dmg)
-    if (t.hp === 0) { t.alive = false; killed = true; u.kills += 1; t.hidden = false }
-  }
-  s.log.push({ turn: s.turn, from: u.name, to: t.name, hit, dmg, crit, killed })
+  const ev = resolveShot(s, u, t, info)
   checkEnd(s)
-  return { state: s, events: [{ type: 'shot', id, targetId, hit, dmg, crit, killed, melee: u.melee, chance: info.hit }] }
+  return { state: s, events: [ev] }
+}
+
+// Overwatch: end the turn, shoot the first enemy that moves in view.
+export function doOverwatch(s0, id) {
+  const s = copy(s0)
+  const u = find(s, id)
+  if (u.ap <= 0 || u.ammo <= 0) return { state: s0, events: [] }
+  u.overwatch = true; u.ap = 0; u.hidden = false
+  return { state: s, events: [{ type: 'watch', id }] }
+}
+
+// ---------- class skills ----------
+export function skillReady(u) {
+  if (!u.skill || u.ap <= 0) return false
+  if (u.skill === 'patch') return u.uses > 0
+  return (u.cool || 0) <= 0
+}
+
+// Who a Fixer can patch up: themself or anyone next to them who is hurt. Most hurt first.
+export function patchTargets(s, u) {
+  return living(s, 'crew')
+    .filter(c => c.hp < c.maxHp && Math.max(Math.abs(c.x - u.x), Math.abs(c.y - u.y)) <= 1)
+    .sort((a, b) => (a.hp - a.maxHp) - (b.hp - b.maxHp))
+}
+
+// Enemies a Muscle can charge: a free tile next to them within one move.
+export function chargeTargets(s, u) {
+  if (!skillReady(u) || u.skill !== 'charge') return []
+  const near = reachable(s, u, moveBudget(u, 1))
+  const out = []
+  for (const t of living(s, 'enemy')) {
+    let best = null
+    for (const n of near.values()) {
+      if (Math.max(Math.abs(n.x - t.x), Math.abs(n.y - t.y)) > 1) continue
+      if (!best || n.cost < best.cost) best = n
+    }
+    if (best) {
+      const hit = clamp(RULES.chargeHit - (t.hidden ? RULES.hideBonus : 0))
+      out.push({ target: t, tile: best, info: { hit, crit: 0, cover: null, flanked: false, melee: true, dmg: [u.dmg[0] + 1, u.dmg[1] + 1], armor: t.armor } })
+    }
+  }
+  return out
+}
+
+export function doSkill(s0, id, targetId) {
+  const s = copy(s0)
+  const u = find(s, id)
+  if (!skillReady(u)) return { state: s0, events: [] }
+  if (u.skill === 'aim') {
+    u.steady = true; u.ap -= 1; u.cool = u.maxCool
+    return { state: s, events: [{ type: 'skill', id, text: 'STEADY' }] }
+  }
+  if (u.skill === 'sprint') {
+    u.ap += 1; u.cool = u.maxCool
+    return { state: s, events: [{ type: 'skill', id, text: '+1 ACTION' }] }
+  }
+  if (u.skill === 'patch') {
+    const t = patchTargets(s, u).find(x => !targetId || x.id === targetId)
+    if (!t) return { state: s0, events: [] }
+    const heal = Math.min(RULES.patchHeal, t.maxHp - t.hp)
+    t.hp += heal; u.uses -= 1; u.ap -= 1
+    return { state: s, events: [{ type: 'skill', id: t.id, text: `+${heal}`, heal: true }] }
+  }
+  if (u.skill === 'charge') {
+    const c = chargeTargets(s, u).find(x => x.target.id === targetId)
+    if (!c) return { state: s0, events: [] }
+    const path = pathTo(reachable(s, u, moveBudget(u, 1)), c.tile.x, c.tile.y)
+    u.x = c.tile.x; u.y = c.tile.y; u.ap = 0; u.cool = u.maxCool; u.hidden = false
+    const t = find(s, targetId)
+    const events = path.length > 1 ? [{ type: 'move', id, path }] : []
+    events.push(resolveShot(s, u, t, c.info, { melee: true, free: true }))
+    checkEnd(s)
+    return { state: s, events }
+  }
+  return { state: s0, events: [] }
 }
 
 function checkEnd(s) {
@@ -269,7 +384,10 @@ export function startCrewTurn(s0) {
   if (s.phase !== 'enemy') return s0
   s.phase = 'crew'
   s.turn += 1
-  for (const u of living(s, 'crew')) { u.ap = RULES.apPerTurn; u.hidden = false }
+  for (const u of living(s, 'crew')) {
+    u.ap = RULES.apPerTurn; u.hidden = false; u.overwatch = false
+    if (u.cool > 0) u.cool -= 1
+  }
   return s
 }
 

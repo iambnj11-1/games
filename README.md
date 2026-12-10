@@ -45,7 +45,8 @@ Concrete Kings on its own: `cd concrete-kings && npm install && npm run dev`. It
 - All numbers and content (crew stats, enemy types, the 4 maps, armory prices) are in `src/game/data.js`. Maps are drawn with letters, the legend is at the top of the map list.
 - Rules (moving, cover, hit chance, shooting) are in `src/game/rules.js`, the enemy brain in `src/game/ai.js`, the HQ/campaign and saves in `src/game/campaign.js`.
 - Saves: `sck.campaign.v1` (current campaign, saved after every move) and `sck.memorial.v1` (fallen crew, kept across campaigns).
-- Art is stand-in for now: crew and enemy portraits borrowed from Concrete Kings, op pictures from the old South Cannon Kings repo.
+- Art is stand-in for now: crew, recruit and enemy portraits borrowed from Concrete Kings, op pictures from the old South Cannon Kings repo. To use real recruit art, replace the files in `public/art/recruits/` (muscle1, muscle2, shooter1, shooter2, runner1, runner2, fixer1, fixer2 .webp, square).
+- Release 2 added: hiring recruits by class, squad picking (3 per op), class skills (Charge, Aim, Sprint, Patch), overwatch, ranks from takedowns, and hurt crew sitting out days. Saves from release 1 are upgraded when loaded.
 
 ## Who's the Rat? (online game)
 - Page: `whos-the-rat/` (`index.html`, `style.css`, `game.js`). Map, rooms, chores and rules numbers: `whos-the-rat/shared.js` (used by both the page and the server).

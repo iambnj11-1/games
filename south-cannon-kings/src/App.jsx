@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { newCampaign, launch, finishBattle, buy, load, save, loadMemorial, addToMemorial } from './game/campaign.js'
+import { newCampaign, launch, finishBattle, buy, hire, toggleSquad, layLow, load, save, loadMemorial, addToMemorial } from './game/campaign.js'
 import Title from './ui/Title.jsx'
 import Hq from './ui/Hq.jsx'
 import Battle from './ui/Battle.jsx'
@@ -36,6 +36,9 @@ export default function App() {
       return <Hq c={campaign}
         onLaunch={() => { setCampaign(launch(campaign)); setScreen('battle') }}
         onBuy={id => setCampaign(buy(campaign, id))}
+        onHire={role => setCampaign(hire(campaign, role))}
+        onToggle={id => setCampaign(toggleSquad(campaign, id))}
+        onLayLow={() => setCampaign(layLow(campaign))}
         onMemorial={() => open('memorial')} onHelp={() => open('help')} onTitle={() => setScreen('title')} />
     case 'battle':
       return <Battle battle={campaign.battle}
