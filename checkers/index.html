@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0c10" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/concretekings/favicon.svg" />
+    <title>Checkers · Games by B</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0b0c10; --panel: #15171d; --line: #2a2d36; --text: #ece9e2; --muted: #9a9890; --gold: #e2b54a; --good: #7bd389; --bad: #e2574a; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+      body {
+        background: radial-gradient(1200px 600px at 50% -10%, #1d1f27 0%, var(--bg) 60%) fixed;
+        color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex; flex-direction: column; align-items: center; height: 100dvh;
+        padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+        user-select: none; -webkit-user-select: none;
+      }
+      header { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .back { color: var(--muted); text-decoration: none; font-size: .9rem; padding: 6px 0; white-space: nowrap; }
+      .back:hover, .back:focus-visible { color: var(--gold); }
+      h1 { font: 700 clamp(1.1rem, 5.5vw, 1.6rem)/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .03em; text-transform: uppercase; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .bar { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+      .stats { display: flex; gap: 14px; font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); }
+      .stats b { color: var(--text); }
+      .seg { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+      .seg button { appearance: none; border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; }
+      .seg button[aria-pressed="true"] { background: var(--gold); color: #17130a; }
+      .seg button:focus-visible { outline: 2px solid var(--text); }
+      .ghost { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 14px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+      .ghost:hover, .ghost:focus-visible, .ghost[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); outline: none; }
+      .stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; display: grid; place-items: center; }
+      .overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgba(11,12,16,.55); z-index: 5; }
+      .panel { background: rgba(21,23,29,.96); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; max-width: 300px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+      .panel h2 { margin: 0 0 6px; font: 700 1.6rem/1.1 Impact, "Arial Narrow Bold", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+      .panel p { margin: 0 0 14px; color: var(--muted); font-size: .92rem; }
+      .btn { appearance: none; border: 0; background: var(--gold); color: #17130a; font: 700 1rem/1 system-ui, sans-serif; padding: 12px 22px; border-radius: 999px; cursor: pointer; }
+      .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+      .hidden { display: none !important; }
+      .status { min-height: 1.4em; color: var(--muted); font-size: .95rem; text-align: center; margin: 8px 0 0; }
+      .board { display: grid; grid-template-columns: repeat(8, var(--cell)); grid-template-rows: repeat(8, var(--cell)); border: 6px solid #3a2a1a; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.5); touch-action: manipulation; }
+      .sq { width: var(--cell); height: var(--cell); position: relative; display: grid; place-items: center; border: 0; padding: 0; background: #e8d3ad; outline: none; }
+      .sq.dark { background: #6b4a2f; cursor: pointer; }
+      .sq.from { background: #8a6a2f; }
+      .sq.last { background: #7a5a3a; }
+      .sq.to::after { content: ""; width: 34%; height: 34%; border-radius: 50%; background: rgba(226,181,74,.75); }
+      .sq.can .pc { box-shadow: 0 0 0 3px rgba(226,181,74,.9), 0 3px 0 rgba(0,0,0,.35); }
+      .sq:focus-visible { box-shadow: inset 0 0 0 3px #fff; }
+      .pc { width: 80%; height: 80%; border-radius: 50%; display: grid; place-items: center; box-shadow: 0 3px 0 rgba(0,0,0,.35); transition: transform .15s; }
+      .pc.r { background: radial-gradient(circle at 40% 35%, #ff8a7a, #c9402f 65%); border: 2px solid #8a2a1e; }
+      .pc.b { background: radial-gradient(circle at 40% 35%, #5a5f6e, #1c1e24 65%); border: 2px solid #000; }
+      .pc.k::after { content: "♛"; color: var(--gold); font-size: calc(var(--cell) * .4); line-height: 1; text-shadow: 0 1px 0 #000; }
+      .sq.from .pc { transform: scale(1.08); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="back" href="/">&larr; Games</a>
+      <h1>Checkers</h1>
+      <button class="ghost" id="newBtn">New game</button>
+    </header>
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Opponent">
+        <button data-mode="cpu">vs Computer</button>
+        <button data-mode="two">2 Players</button>
+      </div>
+      <div class="stats"><span>Red <b id="cr">12</b></span><span>Black <b id="cb">12</b></span><button class="ghost" id="undoBtn">Undo</button></div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="board" id="board" role="grid" aria-label="Checkerboard"></div>
+      <div class="overlay hidden" id="overlay">
+        <div class="panel"><h2 id="oTitle"></h2><p id="oMsg"></p><button class="btn" id="again">Play again</button></div>
+      </div>
+    </div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <script>
+      (() => {
+        const $ = id => document.getElementById(id)
+        const boardEl = $('board'), statusEl = $('status'), sqs = []
+        const modeBtns = [...document.querySelectorAll('[data-mode]')]
+        let mode = localStorage.getItem('ck8.mode') === 'two' ? 'two' : 'cpu'
+        // b[i] for i = r*8+c: null or { c: 'r'|'b', k: bool }. Red (you) starts at the bottom and moves up, and goes first.
+        let b, turn, sel, moves, over, history, last, cpuTimer
+
+        for (let i = 0; i < 64; i++) {
+          const r = i >> 3, c = i & 7, d = (r + c) % 2 === 1
+          const s = document.createElement('button'); s.className = 'sq' + (d ? ' dark' : ''); s.tabIndex = d ? 0 : -1
+          if (!d) s.disabled = true
+          s.addEventListener('click', () => tap(i))
+          boardEl.appendChild(s); sqs.push(s)
+        }
+
+        function init() {
+          const a = Array(64).fill(null)
+          for (let i = 0; i < 64; i++) { const r = i >> 3, c = i & 7; if ((r + c) % 2) { if (r < 3) a[i] = { c: 'b', k: false }; else if (r > 4) a[i] = { c: 'r', k: false } } }
+          return a
+        }
+        const dirs = p => p.k ? [[-1,-1],[-1,1],[1,-1],[1,1]] : p.c === 'r' ? [[-1,-1],[-1,1]] : [[1,-1],[1,1]]
+        const on = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8
+
+        function jumpsFrom(bd, i, p, path, caps, out) {
+          const r = i >> 3, c = i & 7
+          let found = false
+          for (const [dr, dc] of dirs(p)) {
+            const mr = r + dr, mc = c + dc, tr = r + 2 * dr, tc = c + 2 * dc
+            if (!on(tr, tc)) continue
+            const m = mr * 8 + mc, t = tr * 8 + tc
+            if (bd[m] && bd[m].c !== p.c && !caps.includes(m) && !bd[t]) {
+              found = true
+              const crowned = !p.k && (tr === 0 || tr === 7)
+              const nb = bd.slice(); nb[t] = nb[i]; nb[i] = null
+              // A man that becomes a king ends its turn there.
+              if (crowned) out.push({ path: [...path, t], caps: [...caps, m] })
+              else jumpsFrom(nb, t, p, [...path, t], [...caps, m], out)
+            }
+          }
+          if (!found && caps.length) out.push({ path, caps })
+        }
+        function allMoves(bd, color) {
+          const jumps = [], steps = []
+          for (let i = 0; i < 64; i++) {
+            const p = bd[i]; if (!p || p.c !== color) continue
+            jumpsFrom(bd, i, p, [i], [], jumps)
+            const r = i >> 3, c = i & 7
+            for (const [dr, dc] of dirs(p)) { const tr = r + dr, tc = c + dc; if (on(tr, tc) && !bd[tr * 8 + tc]) steps.push({ path: [i, tr * 8 + tc], caps: [] }) }
+          }
+          return jumps.length ? jumps : steps // Jumps are required when available.
+        }
+        function apply(bd, m) {
+          const nb = bd.slice(), from = m.path[0], to = m.path[m.path.length - 1]
+          const p = { ...nb[from] }; nb[from] = null
+          m.caps.forEach(x => nb[x] = null)
+          if ((p.c === 'r' && to < 8) || (p.c === 'b' && to >= 56)) p.k = true
+          nb[to] = p; return nb
+        }
+        function evalB(bd) {
+          let s = 0
+          for (let i = 0; i < 64; i++) { const p = bd[i]; if (!p) continue
+            const r = i >> 3, c = i & 7
+            let v = p.k ? 1.7 : 1 + (p.c === 'b' ? r : 7 - r) * 0.04
+            if (c === 0 || c === 7) v += 0.05
+            if (!p.k && ((p.c === 'b' && r === 0) || (p.c === 'r' && r === 7))) v += 0.1 // keep the back row
+            s += p.c === 'b' ? v : -v }
+          return s
+        }
+        function search(bd, color, depth, a, bt) {
+          const ms = allMoves(bd, color)
+          if (!ms.length) return color === 'b' ? -100 - depth : 100 + depth
+          if (depth === 0) return evalB(bd)
+          if (color === 'b') { let v = -1e9; for (const m of ms) { v = Math.max(v, search(apply(bd, m), 'r', depth - 1, a, bt)); a = Math.max(a, v); if (a >= bt) break } return v }
+          let v = 1e9; for (const m of ms) { v = Math.min(v, search(apply(bd, m), 'b', depth - 1, a, bt)); bt = Math.min(bt, v); if (a >= bt) break } return v
+        }
+        function cpu() {
+          if (over || turn !== 'b') return
+          const ms = allMoves(b, 'b')
+          let best = -1e9, picks = []
+          for (const m of ms) {
+            const v = search(apply(b, m), 'r', 4, -1e9, 1e9) + Math.random() * 0.02
+            if (v > best) { best = v; picks = [m] }
+          }
+          play(picks[0])
+        }
+
+        function newGame() {
+          clearTimeout(cpuTimer)
+          b = init(); turn = 'r'; sel = null; over = false; history = []; last = null
+          $('overlay').classList.add('hidden')
+          modeBtns.forEach(x => x.setAttribute('aria-pressed', String(x.dataset.mode === mode)))
+          refresh()
+        }
+        function refresh() {
+          moves = over ? [] : allMoves(b, turn)
+          if (!over && !moves.length) return finish(turn === 'r' ? 'b' : 'r')
+          render()
+          const who = mode === 'cpu' ? (turn === 'r' ? 'Your turn (red)' : 'Computer is thinking…') : (turn === 'r' ? "Red's turn" : "Black's turn")
+          statusEl.textContent = who + (moves[0] && moves[0].caps.length && (mode === 'two' || turn === 'r') ? '. You must jump!' : '')
+          $('undoBtn').disabled = !history.length
+          if (mode === 'cpu' && turn === 'b' && !over) cpuTimer = setTimeout(cpu, 450)
+        }
+        function render() {
+          const fromSet = new Set(moves.map(m => m.path[0]))
+          const tos = sel != null ? moves.filter(m => m.path[0] === sel).map(m => m.path[m.path.length - 1]) : []
+          let cr = 0, cb = 0
+          sqs.forEach((s, i) => {
+            const p = b[i]
+            if (p) p.c === 'r' ? cr++ : cb++
+            const html = p ? `<div class="pc ${p.c}${p.k ? ' k' : ''}"></div>` : ''
+            if (s.dataset.h !== html) { s.innerHTML = html; s.dataset.h = html }
+            const mine = mode === 'two' || turn === 'r'
+            s.classList.toggle('from', i === sel)
+            s.classList.toggle('to', tos.includes(i))
+            s.classList.toggle('can', mine && sel == null && fromSet.has(i) && moves.length && moves[0].caps.length > 0)
+            s.classList.toggle('last', !!last && last.includes(i) && i !== sel)
+            s.setAttribute('aria-label', (p ? (p.c === 'r' ? 'Red' : 'Black') + (p.k ? ' king' : '') : 'Empty') + ' square')
+          })
+          $('cr').textContent = cr; $('cb').textContent = cb
+        }
+        function tap(i) {
+          if (over || (mode === 'cpu' && turn === 'b')) return
+          if (sel != null) {
+            const ms = moves.filter(m => m.path[0] === sel && m.path[m.path.length - 1] === i)
+            if (ms.length) return play(ms.sort((x, y) => y.caps.length - x.caps.length)[0])
+          }
+          sel = moves.some(m => m.path[0] === i) ? (sel === i ? null : i) : null
+          render()
+        }
+        function play(m) {
+          history.push({ b, turn, last })
+          b = apply(b, m); last = m.path; sel = null
+          turn = turn === 'r' ? 'b' : 'r'
+          refresh()
+        }
+        function undo() {
+          clearTimeout(cpuTimer)
+          if (!history.length) return
+          let h = history.pop()
+          if (mode === 'cpu' && h.turn === 'b' && history.length) h = history.pop()
+          b = h.b; turn = h.turn; last = h.last; sel = null; over = false
+          $('overlay').classList.add('hidden'); refresh()
+        }
+        function finish(w) {
+          over = true; render()
+          const t = mode === 'cpu' ? (w === 'r' ? 'You win!' : 'Computer wins') : (w === 'r' ? 'Red wins!' : 'Black wins!')
+          statusEl.textContent = t
+          $('oTitle').textContent = t; $('oMsg').textContent = 'No moves left for ' + (w === 'r' ? 'black' : 'red') + '.'
+          setTimeout(() => { $('overlay').classList.remove('hidden'); $('again').focus() }, 600)
+        }
+        function size() {
+          const st = $('stage').getBoundingClientRect()
+          boardEl.style.setProperty('--cell', Math.floor(Math.max(30, Math.min(70, (st.width - 20) / 8, (st.height - 20) / 8))) + 'px')
+        }
+        modeBtns.forEach(x => x.addEventListener('click', () => { mode = x.dataset.mode; localStorage.setItem('ck8.mode', mode); newGame() }))
+        $('newBtn').addEventListener('click', newGame); $('again').addEventListener('click', newGame); $('undoBtn').addEventListener('click', undo)
+        document.addEventListener('keydown', e => { if ((e.key === 'u' || e.key === 'U') && !e.metaKey && !e.ctrlKey) undo() })
+        addEventListener('resize', size); size(); newGame()
+      })()
+    </script>
+    <script src="/feedback.js" defer></script>
+  </body>
+</html>
