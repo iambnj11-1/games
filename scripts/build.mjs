@@ -14,7 +14,7 @@ import { join } from 'node:path'
 
 const root = new URL('..', import.meta.url).pathname
 const out = join(root, 'dist')
-const ROOT_FILES = ['index.html', '404.html', '_headers', 'robots.txt', 'feedback.js']
+const ROOT_FILES = ['index.html', '404.html', '_headers', 'robots.txt', 'feedback.js', 'gamepad.js']
 const SKIP = new Set(['dist', 'scripts', 'worker', 'node_modules', '.git', '.github', '.wrangler'])
 
 rmSync(out, { recursive: true, force: true })

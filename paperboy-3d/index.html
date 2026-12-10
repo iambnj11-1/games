@@ -127,6 +127,7 @@
             <li><b>Boost:</b> Space or Shift, A button. Uses one third of the boost bar.</li>
             <li><b>Throw paper:</b> F or E, X button. Hits the closest mailbox ahead and fills boost. 10 papers in your bag each lap, so pick your houses.</li>
             <li><b>Brake:</b> ↓ or S, left trigger.</li>
+            <li><b>Controller:</b> A picks the gold button, d-pad moves between buttons, Start pauses, B backs out of menus.</li>
             <li>Coins make your top speed a little faster (up to 10). Arrow pads give a free boost.</li>
           </ul>
         </div>
@@ -136,7 +137,7 @@
         <div class="panel">
           <h2>Paused</h2>
           <div class="btns">
-            <button class="btn" id="resumeBtn" type="button">Resume</button>
+            <button class="btn" id="resumeBtn" type="button" data-pad-back>Resume</button>
             <button class="ghost" id="restartBtn" type="button">Restart</button>
             <button class="ghost" id="menuBtn" type="button">Menu</button>
           </div>
@@ -149,12 +150,13 @@
           <div class="stats" id="doneStats"></div>
           <div class="btns">
             <button class="btn" id="againBtn" type="button">Race again</button>
-            <button class="ghost" id="done2menu" type="button">Menu</button>
+            <button class="ghost" id="done2menu" type="button" data-pad-back>Menu</button>
           </div>
         </div>
       </div>
     </div>
     <script type="module" src="/src/main.js"></script>
     <script src="/feedback.js" defer></script>
+    <script src="/gamepad.js" data-ui="overlay" defer></script>
   </body>
 </html>

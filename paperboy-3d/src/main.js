@@ -473,6 +473,7 @@ function finishRace() {
 
 function showMenu() {
   G.mode = 'menu'; G.paused = false
+  $('pauseBtn').textContent = 'Pause'
   for (const id of ['done', 'pause', 'hud']) $(id).classList.add('hidden')
   $('menu').classList.remove('hidden')
   $('best').textContent = save.best ? `Best time: ${fmt(save.best)} · Wins: ${save.wins || 0}` : ''
