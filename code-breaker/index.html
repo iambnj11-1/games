@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0c10" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/concretekings/favicon.svg" />
+    <title>Code Breaker · Games by B</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0b0c10; --panel: #15171d; --line: #2a2d36; --text: #ece9e2; --muted: #9a9890; --gold: #e2b54a; --good: #7bd389; --bad: #e2574a; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+      body {
+        background: radial-gradient(1200px 600px at 50% -10%, #1d1f27 0%, var(--bg) 60%) fixed;
+        color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex; flex-direction: column; align-items: center; height: 100dvh;
+        padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+        user-select: none; -webkit-user-select: none;
+      }
+      header { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .back { color: var(--muted); text-decoration: none; font-size: .9rem; padding: 6px 0; white-space: nowrap; }
+      .back:hover, .back:focus-visible { color: var(--gold); }
+      h1 { font: 700 clamp(1.1rem, 5.5vw, 1.6rem)/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .03em; text-transform: uppercase; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .bar { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+      .stats { display: flex; gap: 14px; font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); }
+      .stats b { color: var(--text); }
+      .seg { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+      .seg button { appearance: none; border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; }
+      .seg button[aria-pressed="true"] { background: var(--gold); color: #17130a; }
+      .seg button:focus-visible { outline: 2px solid var(--text); }
+      .ghost { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 14px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+      .ghost:hover, .ghost:focus-visible, .ghost[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); outline: none; }
+      .stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; display: grid; place-items: center; }
+      .overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgba(11,12,16,.55); z-index: 5; }
+      .panel { background: rgba(21,23,29,.96); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; max-width: 300px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+      .panel h2 { margin: 0 0 6px; font: 700 1.6rem/1.1 Impact, "Arial Narrow Bold", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+      .panel p { margin: 0 0 14px; color: var(--muted); font-size: .92rem; }
+      .btn { appearance: none; border: 0; background: var(--gold); color: #17130a; font: 700 1rem/1 system-ui, sans-serif; padding: 12px 22px; border-radius: 999px; cursor: pointer; }
+      .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+      .hidden { display: none !important; }
+      .status { min-height: 1.4em; color: var(--muted); font-size: .95rem; text-align: center; margin: 8px 0 0; }
+      .stage { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; }
+      .rows { display: flex; flex-direction: column; gap: var(--rg); }
+      .row { display: flex; align-items: center; gap: 10px; padding: 3px 8px; border-radius: 10px; }
+      .row.cur { background: #1c1f27; box-shadow: inset 0 0 0 1px var(--line); }
+      .row .n { width: 18px; color: var(--muted); font-size: .75rem; text-align: right; }
+      .pegs { display: flex; gap: 8px; }
+      .peg { width: var(--peg); height: var(--peg); border-radius: 50%; border: 0; padding: 0; background: #262a33; box-shadow: inset 0 2px 4px rgba(0,0,0,.5); display: grid; place-items: center; font: 800 calc(var(--peg) * .45)/1 system-ui, sans-serif; color: rgba(0,0,0,.55); }
+      .row.cur .peg { cursor: pointer; }
+      .peg.c0 { background: radial-gradient(circle at 35% 30%, #ff8a7a, #e2574a 60%); }
+      .peg.c1 { background: radial-gradient(circle at 35% 30%, #ffe08a, #e2b54a 60%); }
+      .peg.c2 { background: radial-gradient(circle at 35% 30%, #a6f0b2, #3fae5a 60%); }
+      .peg.c3 { background: radial-gradient(circle at 35% 30%, #9cc6ff, #3f7fe0 60%); }
+      .peg.c4 { background: radial-gradient(circle at 35% 30%, #e2b8ff, #a86fd9 60%); }
+      .peg.c5 { background: radial-gradient(circle at 35% 30%, #fff, #c9c6be 60%); }
+      .fb { display: grid; grid-template-columns: repeat(2, calc(var(--peg) * .32)); gap: 3px; }
+      .fb i { width: calc(var(--peg) * .32); height: calc(var(--peg) * .32); border-radius: 50%; background: #262a33; }
+      .fb i.b { background: var(--good); } .fb i.w { background: #ece9e2; }
+      .secret .peg { background: #3a3f4d; color: var(--muted); }
+      .palette { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+      .palette .peg { --peg: 46px; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,.4); }
+      .palette .peg:focus-visible, .row.cur .peg:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+      .acts { display: flex; gap: 8px; }
+      .acts .ghost { padding: 10px 16px; }
+      #check:not(:disabled) { background: var(--gold); color: #17130a; border-color: var(--gold); }
+      .acts .ghost:disabled { opacity: .4; }
+      .legend { font-size: .75rem; color: var(--muted); text-align: center; }
+      .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin: 0 3px 0 8px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="back" href="/">&larr; Games</a>
+      <h1>Code Breaker</h1>
+      <button class="ghost" id="newBtn">New</button>
+    </header>
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Repeats">
+        <button data-rep="0">No repeats</button>
+        <button data-rep="1">Repeats</button>
+      </div>
+      <div class="stats"><span>Wins <b id="wins">0</b></span><span>Best <b id="best">–</b></span></div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="rows" id="rows"></div>
+      <div class="legend"><i style="background:var(--good)"></i>right color, right spot <i style="background:#ece9e2"></i>right color, wrong spot</div>
+      <div class="palette" id="palette"></div>
+      <div class="acts"><button class="ghost" id="back">⌫ Back</button><button class="ghost" id="check">Check</button></div>
+      <div class="overlay hidden" id="overlay">
+        <div class="panel"><h2 id="oTitle"></h2><p id="oMsg"></p><button class="btn" id="again">New code</button></div>
+      </div>
+    </div>
+    <script>
+      (() => {
+        const $ = id => document.getElementById(id)
+        const N = 4, TRIES = 10, COLORS = 6, SYM = ['●', '▲', '■', '◆', '★', '✚']
+        const NAMES = ['red', 'yellow', 'green', 'blue', 'purple', 'white']
+        let rep = localStorage.getItem('cb.rep') === '1', secret, guesses, cur, over
+        let st = { wins: 0, best: 0 }; try { st = Object.assign(st, JSON.parse(localStorage.getItem('cb.stats.v1') || '{}')) } catch {}
+        const repBtns = [...document.querySelectorAll('[data-rep]')]
+
+        function newGame() {
+          const pool = [...Array(COLORS).keys()]
+          secret = []
+          while (secret.length < N) { const c = pool[Math.floor(Math.random() * pool.length)]; if (rep || !secret.includes(c)) secret.push(c) }
+          guesses = []; cur = []; over = false
+          $('overlay').classList.add('hidden'); repBtns.forEach(b => b.setAttribute('aria-pressed', String((b.dataset.rep === '1') === rep)))
+          render()
+        }
+        function score(g) {
+          let b = 0, w = 0; const sc = {}, gc = {}
+          g.forEach((c, i) => { if (c === secret[i]) b++; else { sc[secret[i]] = (sc[secret[i]] || 0) + 1; gc[c] = (gc[c] || 0) + 1 } })
+          for (const c in gc) w += Math.min(gc[c], sc[c] || 0)
+          return { b, w }
+        }
+        const pegHTML = (c, extra = '') => `<button class="peg${c == null ? '' : ' c' + c}" ${extra} aria-label="${c == null ? 'empty' : NAMES[c]}">${c == null ? '' : SYM[c]}</button>`
+        function render() {
+          const rows = $('rows'); let html = ''
+          html += `<div class="row secret"><span class="n"></span><div class="pegs">${secret.map(c => over ? pegHTML(c, 'tabindex="-1"') : '<span class="peg">?</span>').join('')}</div><div class="fb" style="visibility:hidden"><i></i><i></i><i></i><i></i></div></div>`
+          for (let r = TRIES - 1; r >= 0; r--) {
+            const g = guesses[r], isCur = !over && r === guesses.length
+            const pegs = g ? g.p : isCur ? Array.from({ length: N }, (_, i) => cur[i]) : Array(N).fill(null)
+            const fb = g ? [...Array(g.s.b).fill('b'), ...Array(g.s.w).fill('w'), ...Array(N - g.s.b - g.s.w).fill('')] : Array(N).fill('')
+            html += `<div class="row${isCur ? ' cur' : ''}"><span class="n">${r + 1}</span><div class="pegs">${pegs.map((c, i) => pegHTML(c, isCur ? `data-slot="${i}"` : 'tabindex="-1" disabled')).join('')}</div><div class="fb" aria-label="${g ? g.s.b + ' exact, ' + g.s.w + ' color only' : ''}">${fb.map(f => `<i class="${f}"></i>`).join('')}</div></div>`
+          }
+          rows.innerHTML = html
+          rows.querySelectorAll('[data-slot]').forEach(b => b.addEventListener('click', () => { const i = +b.dataset.slot; if (cur[i] != null) { cur[i] = undefined; render() } }))
+          $('check').disabled = over || cur.filter(c => c != null).length < N
+          $('back').disabled = over || !cur.some(c => c != null)
+          $('wins').textContent = st.wins; $('best').textContent = st.best || '–'
+        }
+        function pick(c) {
+          if (over) return
+          if (!rep && cur.includes(c)) return
+          const i = cur.findIndex(x => x == null); const at = i < 0 ? (cur.length < N ? cur.length : -1) : i
+          if (at < 0) return
+          cur[at] = c; render()
+        }
+        function back() { for (let i = N - 1; i >= 0; i--) if (cur[i] != null) { cur[i] = undefined; break } render() }
+        function check() {
+          if (over || cur.filter(c => c != null).length < N) return
+          const s = score(cur); guesses.push({ p: cur.slice(), s }); cur = []
+          if (s.b === N) { over = true; st.wins++; if (!st.best || guesses.length < st.best) st.best = guesses.length; localStorage.setItem('cb.stats.v1', JSON.stringify(st)); end('Cracked it!', 'You broke the code in ' + guesses.length + (guesses.length === 1 ? ' try.' : ' tries.')) }
+          else if (guesses.length >= TRIES) { over = true; end('Out of tries', 'The code is shown at the top.') }
+          render()
+        }
+        function end(t, m) { $('oTitle').textContent = t; $('oMsg').textContent = m; setTimeout(() => { $('overlay').classList.remove('hidden'); $('again').focus() }, 900) }
+        function size() {
+          const s = $('stage').getBoundingClientRect()
+          const peg = Math.floor(Math.max(22, Math.min(40, (s.height - 150) / (TRIES + 1) - 10)))
+          $('rows').style.setProperty('--peg', peg + 'px'); $('rows').style.setProperty('--rg', Math.max(2, Math.min(6, peg / 6)) + 'px')
+        }
+        const pal = $('palette')
+        for (let c = 0; c < COLORS; c++) { const b = document.createElement('button'); b.className = 'peg c' + c; b.textContent = SYM[c]; b.setAttribute('aria-label', NAMES[c]); b.addEventListener('click', () => pick(c)); pal.appendChild(b) }
+        repBtns.forEach(b => b.addEventListener('click', () => { rep = b.dataset.rep === '1'; localStorage.setItem('cb.rep', rep ? '1' : '0'); newGame() }))
+        $('check').addEventListener('click', check); $('back').addEventListener('click', back)
+        $('newBtn').addEventListener('click', newGame); $('again').addEventListener('click', newGame)
+        document.addEventListener('keydown', e => {
+          if (e.metaKey || e.ctrlKey || e.altKey) return
+          if (/^[1-6]$/.test(e.key)) pick(+e.key - 1)
+          else if (e.key === 'Backspace') { back(); e.preventDefault() }
+          else if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') over ? newGame() : check()
+        })
+        addEventListener('resize', size); size(); newGame()
+        window.__cb = { secret: () => secret }
+      })()
+    </script>
+    <script src="/feedback.js" defer></script>
+  </body>
+</html>

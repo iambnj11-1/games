@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0c10" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/concretekings/favicon.svg" />
+    <title>Sudoku · Games by B</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0b0c10; --panel: #15171d; --line: #2a2d36; --text: #ece9e2; --muted: #9a9890; --gold: #e2b54a; --good: #7bd389; --bad: #e2574a; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+      body {
+        background: radial-gradient(1200px 600px at 50% -10%, #1d1f27 0%, var(--bg) 60%) fixed;
+        color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex; flex-direction: column; align-items: center; height: 100dvh;
+        padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+        user-select: none; -webkit-user-select: none;
+      }
+      header { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .back { color: var(--muted); text-decoration: none; font-size: .9rem; padding: 6px 0; white-space: nowrap; }
+      .back:hover, .back:focus-visible { color: var(--gold); }
+      h1 { font: 700 clamp(1.1rem, 5.5vw, 1.6rem)/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .03em; text-transform: uppercase; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .bar { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+      .stats { display: flex; gap: 14px; font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); }
+      .stats b { color: var(--text); }
+      .seg { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+      .seg button { appearance: none; border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; }
+      .seg button[aria-pressed="true"] { background: var(--gold); color: #17130a; }
+      .seg button:focus-visible { outline: 2px solid var(--text); }
+      .ghost { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 14px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+      .ghost:hover, .ghost:focus-visible, .ghost[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); outline: none; }
+      .stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; display: grid; place-items: center; }
+      .overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgba(11,12,16,.55); z-index: 5; }
+      .panel { background: rgba(21,23,29,.96); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; max-width: 300px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+      .panel h2 { margin: 0 0 6px; font: 700 1.6rem/1.1 Impact, "Arial Narrow Bold", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+      .panel p { margin: 0 0 14px; color: var(--muted); font-size: .92rem; }
+      .btn { appearance: none; border: 0; background: var(--gold); color: #17130a; font: 700 1rem/1 system-ui, sans-serif; padding: 12px 22px; border-radius: 999px; cursor: pointer; }
+      .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+      .hidden { display: none !important; }
+      .status { min-height: 1.4em; color: var(--muted); font-size: .95rem; text-align: center; margin: 8px 0 0; }
+      .stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+      .grid { display: grid; grid-template-columns: repeat(9, var(--cell)); border: 2px solid #9a9890; border-radius: 6px; overflow: hidden; touch-action: manipulation; background: #9a9890; gap: 1px; }
+      .c { width: var(--cell); height: var(--cell); border: 0; padding: 0; background: #15171d; color: #7fb0ec; font: 600 calc(var(--cell) * .58)/1 system-ui, sans-serif; display: grid; place-items: center; cursor: pointer; position: relative; outline: none; }
+      .c.given { color: var(--text); font-weight: 800; }
+      .c.bx { border-right: 2px solid #9a9890; } .c.by { border-bottom: 2px solid #9a9890; }
+      .c.peer { background: #1c1f27; }
+      .c.same { background: #2b2f3b; }
+      .c.sel { background: #3a3220; box-shadow: inset 0 0 0 2px var(--gold); }
+      .c.bad { color: var(--bad); }
+      .c.win { animation: glow .6s ease both; }
+      .notes { position: absolute; inset: 1px; display: grid; grid-template-columns: repeat(3, 1fr); font: 600 calc(var(--cell) * .24)/1 system-ui, sans-serif; color: var(--muted); }
+      .notes span { display: grid; place-items: center; }
+      .pad { display: grid; grid-template-columns: repeat(9, 1fr); gap: 5px; width: 100%; max-width: 440px; }
+      .pad button { appearance: none; height: 50px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 700 1.3rem/1 system-ui, sans-serif; cursor: pointer; position: relative; }
+      .pad button small { position: absolute; right: 4px; bottom: 3px; font-size: .55rem; color: var(--muted); }
+      .pad button:disabled { opacity: .3; }
+      .tools { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+      .tools .ghost { padding: 9px 14px; }
+      @keyframes glow { 50% { background: #3f8f4f; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="back" href="/">&larr; Games</a>
+      <h1>Sudoku</h1>
+      <button class="ghost" id="newBtn">New game</button>
+    </header>
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Difficulty">
+        <button data-lvl="easy">Easy</button>
+        <button data-lvl="medium">Medium</button>
+        <button data-lvl="hard">Hard</button>
+      </div>
+      <div class="stats"><span>Mistakes <b id="mist">0</b></span><span>⏱ <b id="time">0:00</b></span></div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="grid" id="grid" role="grid" aria-label="Sudoku grid"></div>
+      <div class="tools">
+        <button class="ghost" id="undoBtn">Undo</button>
+        <button class="ghost" id="eraseBtn">Erase</button>
+        <button class="ghost" id="notesBtn" aria-pressed="false">Notes: off</button>
+        <button class="ghost" id="hintBtn">Hint</button>
+      </div>
+      <div class="pad" id="pad"></div>
+      <div class="overlay hidden" id="overlay">
+        <div class="panel"><h2 id="oTitle">Solved!</h2><p id="oMsg"></p><button class="btn" id="again">New puzzle</button></div>
+      </div>
+    </div>
+    <script>
+      (() => {
+        const $ = id => document.getElementById(id)
+        const CLUES = { easy: 40, medium: 32, hard: 26 }
+        const lvlBtns = [...document.querySelectorAll('[data-lvl]')]
+        let lvl = localStorage.getItem('sdk.lvl') in CLUES ? localStorage.getItem('sdk.lvl') : 'easy'
+        let puzzle, sol, vals, notes, sel = -1, noteMode = false, mistakes, secs, timer, done, undoStack, cells = []
+        const row = i => Math.floor(i / 9), colm = i => i % 9, box = i => Math.floor(row(i) / 3) * 3 + Math.floor(colm(i) / 3)
+        const peers = i => { const out = []; for (let j = 0; j < 81; j++) if (j !== i && (row(j) === row(i) || colm(j) === colm(i) || box(j) === box(i))) out.push(j); return out }
+        const PEERS = Array.from({ length: 81 }, (_, i) => peers(i))
+        const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }
+
+        function fill(g) {
+          const i = g.indexOf(0); if (i < 0) return true
+          for (const v of shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9])) { if (PEERS[i].every(j => g[j] !== v)) { g[i] = v; if (fill(g)) return true; g[i] = 0 } }
+          return false
+        }
+        function count(g, limit) {
+          // Pick the empty cell with fewest options (fast enough for 9x9).
+          let best = -1, bestOpts = null
+          for (let i = 0; i < 81; i++) if (!g[i]) {
+            const opts = []; for (let v = 1; v <= 9; v++) if (PEERS[i].every(j => g[j] !== v)) opts.push(v)
+            if (!opts.length) return 0
+            if (!bestOpts || opts.length < bestOpts.length) { best = i; bestOpts = opts; if (opts.length === 1) break }
+          }
+          if (best < 0) return 1
+          let n = 0
+          for (const v of bestOpts) { g[best] = v; n += count(g, limit - n); g[best] = 0; if (n >= limit) break }
+          return n
+        }
+        function generate(clues) {
+          const full = Array(81).fill(0); fill(full)
+          const g = full.slice(); let filled = 81
+          for (const i of shuffle([...Array(81).keys()])) {
+            if (filled <= clues) break
+            const keep = g[i]; g[i] = 0
+            if (count(g.slice(), 2) !== 1) g[i] = keep; else filled--
+          }
+          return { puzzle: g, sol: full }
+        }
+
+        function save() { localStorage.setItem('sdk.save.v1', JSON.stringify({ lvl, puzzle, sol, vals, notes: notes.map(n => [...n]), mistakes, secs, done })) }
+        function newGame() {
+          const g = generate(CLUES[lvl]); puzzle = g.puzzle; sol = g.sol
+          vals = puzzle.slice(); notes = Array.from({ length: 81 }, () => new Set()); mistakes = 0; secs = 0; done = false; undoStack = []; sel = -1
+          begin()
+        }
+        function begin() {
+          $('overlay').classList.add('hidden')
+          lvlBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lvl === lvl)))
+          clearInterval(timer); timer = setInterval(() => { if (!done && !document.hidden) { secs++; $('time').textContent = fmt(secs); if (secs % 5 === 0) save() } }, 1000)
+          save(); render()
+        }
+        const fmt = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
+
+        function build() {
+          const grid = $('grid'); grid.innerHTML = ''
+          for (let i = 0; i < 81; i++) {
+            const c = document.createElement('button'); c.className = 'c'
+            if (colm(i) === 2 || colm(i) === 5) c.classList.add('bx')
+            if (row(i) === 2 || row(i) === 5) c.classList.add('by')
+            c.addEventListener('click', () => { sel = i; render() })
+            grid.appendChild(c); cells.push(c)
+          }
+          const pad = $('pad')
+          for (let v = 1; v <= 9; v++) { const b = document.createElement('button'); b.dataset.v = v; b.innerHTML = v + '<small></small>'; b.addEventListener('click', () => input(v)); pad.appendChild(b) }
+        }
+        function render() {
+          const sv = sel >= 0 ? vals[sel] : 0
+          const peerSet = sel >= 0 ? new Set(PEERS[sel]) : new Set()
+          for (let i = 0; i < 81; i++) {
+            const c = cells[i], v = vals[i]
+            c.classList.toggle('given', !!puzzle[i])
+            c.classList.toggle('sel', i === sel)
+            c.classList.toggle('peer', peerSet.has(i))
+            c.classList.toggle('same', !!sv && v === sv && i !== sel)
+            c.classList.toggle('bad', !!v && !puzzle[i] && v !== sol[i])
+            if (v) c.textContent = v
+            else if (notes[i].size) c.innerHTML = '<div class="notes">' + [1,2,3,4,5,6,7,8,9].map(n => `<span>${notes[i].has(n) ? n : ''}</span>`).join('') + '</div>'
+            else c.textContent = ''
+            c.setAttribute('aria-label', `Row ${row(i) + 1} column ${colm(i) + 1}: ${v || 'empty'}`)
+          }
+          document.querySelectorAll('#pad button').forEach(b => {
+            const v = +b.dataset.v, left = 9 - vals.filter((x, i) => x === v && x === sol[i]).length
+            b.querySelector('small').textContent = left || ''
+            b.disabled = left === 0 || done
+          })
+          $('mist').textContent = mistakes; $('time').textContent = fmt(secs)
+          $('notesBtn').textContent = 'Notes: ' + (noteMode ? 'on' : 'off'); $('notesBtn').setAttribute('aria-pressed', String(noteMode))
+          $('undoBtn').disabled = !undoStack.length || done
+        }
+        function snapshot() { undoStack.push(JSON.stringify({ vals, notes: notes.map(n => [...n]) })); if (undoStack.length > 100) undoStack.shift() }
+        function input(v) {
+          if (done || sel < 0 || puzzle[sel]) return
+          snapshot()
+          if (noteMode) { if (vals[sel]) return; notes[sel].has(v) ? notes[sel].delete(v) : notes[sel].add(v) }
+          else {
+            if (vals[sel] === v) { vals[sel] = 0 }
+            else {
+              vals[sel] = v; notes[sel].clear()
+              if (v !== sol[sel]) mistakes++
+              else PEERS[sel].forEach(j => notes[j].delete(v)) // tidy notes
+            }
+          }
+          save(); render(); check()
+        }
+        function erase() { if (done || sel < 0 || puzzle[sel]) return; snapshot(); vals[sel] = 0; notes[sel].clear(); save(); render() }
+        function undo() { if (!undoStack.length || done) return; const s = JSON.parse(undoStack.pop()); vals = s.vals; notes = s.notes.map(n => new Set(n)); save(); render() }
+        function hint() {
+          if (done) return
+          let i = sel >= 0 && !puzzle[sel] && vals[sel] !== sol[sel] ? sel : -1
+          if (i < 0) { const open = vals.map((v, k) => v !== sol[k] ? k : -1).filter(k => k >= 0); if (!open.length) return; i = open[Math.floor(Math.random() * open.length)] }
+          snapshot(); vals[i] = sol[i]; notes[i].clear(); sel = i; save(); render(); check()
+        }
+        function check() {
+          if (!vals.every((v, i) => v === sol[i])) return
+          done = true; clearInterval(timer)
+          const key = 'sdk.best.' + lvl, best = Number(localStorage.getItem(key) || 0)
+          const nb = !best || secs < best; if (nb) localStorage.setItem(key, secs)
+          cells.forEach((c, i) => { c.style.animationDelay = (row(i) + colm(i)) * 30 + 'ms'; c.classList.add('win') })
+          $('oMsg').textContent = `${lvl[0].toUpperCase() + lvl.slice(1)} puzzle in ${fmt(secs)} with ${mistakes} mistake${mistakes === 1 ? '' : 's'}.` + (nb ? ' New best time!' : ' Best ' + fmt(best) + '.')
+          save(); render()
+          setTimeout(() => { $('overlay').classList.remove('hidden'); $('again').focus() }, 1200)
+        }
+        function size() {
+          const st = $('stage').getBoundingClientRect()
+          const cell = Math.floor(Math.max(28, Math.min(56, (st.width - 12) / 9.1, (st.height - 130) / 9.1)))
+          $('grid').style.setProperty('--cell', cell + 'px')
+        }
+        document.addEventListener('keydown', e => {
+          if (e.metaKey || e.ctrlKey || e.altKey) return
+          if (/^[1-9]$/.test(e.key)) { input(+e.key); e.preventDefault() }
+          else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') { erase(); e.preventDefault() }
+          else if (e.key === 'n' || e.key === 'N') { noteMode = !noteMode; render() }
+          else if (e.key === 'u' || e.key === 'U') undo()
+          else if (e.key.startsWith('Arrow')) {
+            if (sel < 0) sel = 40
+            else { const d = { ArrowUp: -9, ArrowDown: 9, ArrowLeft: -1, ArrowRight: 1 }[e.key]; const n = sel + d; if (n >= 0 && n < 81 && !(Math.abs(d) === 1 && row(n) !== row(sel))) sel = n }
+            render(); e.preventDefault()
+          }
+        })
+        lvlBtns.forEach(b => b.addEventListener('click', () => { lvl = b.dataset.lvl; localStorage.setItem('sdk.lvl', lvl); newGame() }))
+        $('newBtn').addEventListener('click', newGame); $('again').addEventListener('click', newGame)
+        $('eraseBtn').addEventListener('click', erase); $('undoBtn').addEventListener('click', undo); $('hintBtn').addEventListener('click', hint)
+        $('notesBtn').addEventListener('click', () => { noteMode = !noteMode; render() })
+        addEventListener('resize', size)
+        build(); size()
+        let s = null; try { s = JSON.parse(localStorage.getItem('sdk.save.v1')) } catch {}
+        if (s && !s.done && s.puzzle && s.puzzle.length === 81) { lvl = s.lvl in CLUES ? s.lvl : 'easy'; puzzle = s.puzzle; sol = s.sol; vals = s.vals; notes = s.notes.map(n => new Set(n)); mistakes = s.mistakes || 0; secs = s.secs || 0; done = false; undoStack = []; begin() }
+        else newGame()
+        window.__sdk = { sol: () => sol, puzzle: () => puzzle }
+      })()
+    </script>
+    <script src="/feedback.js" defer></script>
+  </body>
+</html>
