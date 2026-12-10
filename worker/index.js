@@ -1,9 +1,11 @@
 // games Worker. Static files (menu + every game) are served straight from dist/.
 // Only /api/* reaches this code (see run_worker_first in wrangler.jsonc).
 // /api/rat/* is the room server for "Who's the Rat?": one Durable Object per room code.
-// /api/table/* is the room server for online Connect Four and Checkers (worker/table.js).
+// /api/table/* is the room server for the online board games (worker/table.js):
+// Connect Four, Checkers, Tic-Tac-Toe, Chess and Sea Battle.
 export { RatRoom } from './room.js'
 export { TableRoom } from './table.js'
+import { GAMES } from '../online/rules.js'
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ' // no I or O, they look like 1 and 0
 
@@ -37,10 +39,10 @@ export default {
       }
     }
     if (parts[1] === 'table') {
-      // POST /api/table/new?game=c4|checkers -> { code }
+      // POST /api/table/new?game=c4|checkers|ttt|chess|sea -> { code }
       if (parts[2] === 'new' && request.method === 'POST') {
         const game = url.searchParams.get('game')
-        if (game !== 'c4' && game !== 'checkers') return json({ error: 'Unknown game' }, 400)
+        if (!Object.hasOwn(GAMES, game)) return json({ error: 'Unknown game' }, 400)
         for (let tries = 0; tries < 8; tries++) {
           const code = newCode()
           const res = await tableFor(env, code).fetch('https://room/claim?game=' + game, { method: 'POST' })

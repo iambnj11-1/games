@@ -29,6 +29,8 @@
       .seg button { appearance: none; border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; }
       .seg button[aria-pressed="true"] { background: var(--gold); color: #17130a; }
       .seg button:focus-visible { outline: 2px solid var(--text); }
+      .seg a { color: var(--muted); padding: 6px 12px; border-radius: 999px; font: 600 .85rem/1 system-ui, sans-serif; text-decoration: none; white-space: nowrap; }
+      .seg a:hover, .seg a:focus-visible { color: var(--gold); outline: none; }
       .ghost { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 14px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
       .ghost:hover, .ghost:focus-visible, .ghost[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); outline: none; }
       .stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; display: grid; place-items: center; }
@@ -71,6 +73,7 @@
         <button data-mode="easy">CPU easy</button>
         <button data-mode="normal">CPU normal</button>
         <button data-mode="two">2 Players</button>
+        <a href="/online/?g=chess" title="Play a friend on their own phone">Online</a>
       </div>
       <div class="stats"><button class="ghost" id="undoBtn">Undo</button><button class="ghost" id="flipBtn" title="Flip board">⇅</button></div>
     </div>

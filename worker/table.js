@@ -1,6 +1,7 @@
-// One online board-game room (Connect Four or Checkers) for two players.
+// One online board-game room (Connect Four, Checkers, Tic-Tac-Toe, Chess or Sea Battle) for two players.
 // The room checks every move with online/rules.js and sends both players the new board.
 // The game is saved in the room's storage, so a dropped phone can come back to it.
+// Each player is sent only what rules.hide() lets them see (Sea Battle keeps the other fleet secret).
 import { DurableObject } from 'cloudflare:workers'
 import { GAMES, sameMove } from '../online/rules.js'
 
@@ -49,15 +50,18 @@ export class TableRoom extends DurableObject {
     const d = this.data, online = [false, false]
     for (const s of this.sockets.values()) online[s] = true
     return {
-      t: 'state', game: d.game, you: seat, state: d.state, score: d.score, rematch: d.rematch,
+      t: 'state', game: d.game, you: seat, score: d.score, rematch: d.rematch,
+      state: GAMES[d.game].hide ? GAMES[d.game].hide(d.state, seat) : d.state,
       seats: d.seats.map((s, i) => s && { name: s.name, online: online[i] }),
     }
   }
   broadcast() { for (const [ws, seat] of this.sockets) this.sendWs(ws, this.view(seat)) }
 
+  scoreIt() { const o = this.data.state.over; if (o) { if (o.draw) this.data.score[2]++; else this.data.score[o.winner]++ } }
+
   async onMessage(ws, raw) {
     let m; try { m = JSON.parse(raw) } catch { return }
-    if (typeof raw !== 'string' || raw.length > 2000 || !m || typeof m !== 'object') return
+    if (typeof raw !== 'string' || raw.length > 4000 || !m || typeof m !== 'object') return
     const d = this.data, rules = GAMES[d.game]
     if (m.t === 'hello') {
       const name = clean(m.name, 16) || 'Player'
@@ -79,10 +83,18 @@ export class TableRoom extends DurableObject {
     if (seat === undefined) return
     if (m.t === 'move') {
       const s = d.state
-      if (s.over || s.turn !== seat || !d.seats[0] || !d.seats[1]) return this.sendWs(ws, this.view(seat))
-      if (!rules.legal(s).some(x => sameMove(x, m.move))) return this.sendWs(ws, this.view(seat))
-      d.state = rules.apply(s, m.move)
-      if (d.state.over) { if (d.state.over.draw) d.score[2]++; else d.score[d.state.over.winner]++ }
+      if (s.over || !d.seats[0] || !d.seats[1]) return this.sendWs(ws, this.view(seat))
+      const move = rules.find ? rules.find(s, seat, m.move)
+        : (s.turn === seat ? rules.legal(s).find(x => sameMove(x, m.move)) : null)
+      if (!move) return this.sendWs(ws, this.view(seat))
+      d.state = rules.apply(s, move, seat)
+      this.scoreIt()
+      await this.save(); this.broadcast()
+    } else if (m.t === 'resign') {
+      const s = d.state
+      if (s.over || !d.seats[0] || !d.seats[1]) return
+      d.state = { ...s, over: { winner: 1 - seat, resigned: seat } }
+      this.scoreIt()
       await this.save(); this.broadcast()
     } else if (m.t === 'rematch') {
       if (!d.state.over) return

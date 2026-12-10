@@ -88,7 +88,64 @@
       .pc.r { background: radial-gradient(circle at 40% 35%, #ff8a7a, #c9402f 65%); border: 2px solid #8a2a1e; }
       .pc.b { background: radial-gradient(circle at 40% 35%, #5a5f6e, #1c1e24 65%); border: 2px solid #000; }
       .pc.k::after { content: "♛"; color: var(--gold); font-size: calc(var(--cell) * .4); line-height: 1; text-shadow: 0 1px 0 #000; }
-      @media (prefers-reduced-motion: reduce) { .hole.new { animation: none; } }
+      /* Tic-Tac-Toe */
+      .ttt { display: grid; grid-template-columns: repeat(3, var(--cell)); grid-template-rows: repeat(3, var(--cell)); gap: 8px; background: var(--line); padding: 8px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.45); touch-action: manipulation; }
+      .ttt .cell { appearance: none; border: 0; border-radius: 10px; background: var(--panel); display: grid; place-items: center; cursor: pointer; padding: 0; outline: none; }
+      .ttt .cell:disabled { cursor: default; }
+      .ttt .cell:focus-visible { box-shadow: inset 0 0 0 3px var(--gold); }
+      .ttt .cell svg { width: 62%; height: 62%; overflow: visible; }
+      .ttt .cell svg * { fill: none; stroke-width: 12; stroke-linecap: round; }
+      .ttt .cell.new svg * { stroke-dasharray: 300; animation: draw .3s ease-out both; }
+      .ttt .x { stroke: var(--bad); } .ttt .o { stroke: var(--gold); }
+      .ttt .cell.win { background: #262a33; box-shadow: inset 0 0 0 3px var(--text); }
+      @keyframes draw { from { stroke-dashoffset: 300; } to { stroke-dashoffset: 0; } }
+      .dot.tx { background: var(--bad); } .dot.to { background: none; border: 3px solid var(--gold); }
+      .dot.w { background: #fbf8f1; border: 2px solid #5a5f6e; }
+      .dot.s0 { background: #8a8f9c; } .dot.s1 { background: #3f7fe0; }
+      /* Chess */
+      .chs { position: relative; display: grid; grid-template-columns: repeat(8, var(--cell)); border: 6px solid #2a2016; border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.5); touch-action: manipulation; }
+      .csq { width: var(--cell); height: var(--cell); border: 0; padding: 0; position: relative; display: grid; place-items: center; background: #e9dcc0; cursor: pointer; outline: none; font: 400 calc(var(--cell) * .78)/1 "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", serif; }
+      .csq.d { background: #a37b55; }
+      .csq.last { box-shadow: inset 0 0 0 100px rgba(226,181,74,.35); }
+      .csq.sel { box-shadow: inset 0 0 0 100px rgba(123,211,137,.45); }
+      .csq.chk { background: radial-gradient(circle, #ff6b5a 0 35%, transparent 70%), #a37b55; }
+      .csq.to::after { content: ""; position: absolute; width: 30%; height: 30%; border-radius: 50%; background: rgba(20,20,20,.35); }
+      .csq.to.cap::after { width: 86%; height: 86%; background: none; border: 4px solid rgba(20,20,20,.35); box-sizing: border-box; }
+      .csq:focus-visible { box-shadow: inset 0 0 0 3px #2a6be0; }
+      .cp { pointer-events: none; line-height: 1; transform: translateY(2%); }
+      .cp.w { color: #fbf8f1; text-shadow: 0 0 1px #000, 0 0 1px #000, 0 1px 1px #000, 1px 0 1px #000, -1px 0 1px #000, 0 -1px 1px #000; }
+      .cp.b { color: #1c1e24; text-shadow: 0 1px 0 rgba(255,255,255,.25); }
+      .coord { position: absolute; font: 700 calc(var(--cell) * .17)/1 system-ui, sans-serif; color: rgba(0,0,0,.45); pointer-events: none; }
+      .coord.f { right: 2px; bottom: 1px; } .coord.r { left: 2px; top: 2px; }
+      .promo { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(11,12,16,.6); z-index: 6; }
+      .promo div { display: flex; gap: 6px; background: var(--panel); padding: 10px; border-radius: 12px; border: 1px solid var(--line); }
+      .promo button { width: 56px; height: 56px; border-radius: 10px; border: 1px solid var(--line); background: #e9dcc0; font: 400 40px/1 "Segoe UI Symbol", "DejaVu Sans", serif; cursor: pointer; }
+      .promo button:focus-visible { outline: 3px solid var(--gold); }
+      .caps { min-height: 1.1em; font: 400 1rem/1 "Segoe UI Symbol", "DejaVu Sans", serif; letter-spacing: -1px; color: var(--muted); text-align: center; overflow: hidden; white-space: nowrap; }
+      .chwrap { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+      /* Sea Battle */
+      .seaw { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+      .seaw .label { gap: 12px; white-space: nowrap; font: 700 .72rem/1 system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; width: 100%; }
+      .seaw .wrap { display: flex; flex-direction: column; gap: 5px; align-items: center; }
+      .sea { display: grid; grid-template-columns: repeat(10, var(--c)); gap: 2px; padding: 3px; background: #0f2a44; border-radius: 8px; touch-action: manipulation; }
+      .sea .t { width: var(--c); height: var(--c); border: 0; padding: 0; border-radius: 3px; background: #163a5c; position: relative; display: grid; place-items: center; }
+      .sea.enemy .t:not(.shot):not(:disabled) { cursor: crosshair; }
+      .sea.enemy .t:not(.shot):not(:disabled):hover { background: #1f4d78; }
+      .sea .t:focus-visible { outline: 2px solid var(--gold); z-index: 1; }
+      .sea .t.ship { background: #8a8f9c; }
+      .sea .t.miss::after { content: ""; width: 26%; height: 26%; border-radius: 50%; background: #9fc3e6; opacity: .8; }
+      .sea .t.hit { background: #c9402f; }
+      .sea .t.hit::after { content: "✕"; color: #fff; font: 800 calc(var(--c) * .6)/1 system-ui, sans-serif; }
+      .sea .t.sunk { background: #5a1d16; }
+      .sea .t.new { animation: boom .4s ease-out; }
+      .fleet { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; font-size: .72rem; color: var(--muted); }
+      .fleet span { padding: 2px 7px; border: 1px solid var(--line); border-radius: 999px; }
+      .fleet span.gone { text-decoration: line-through; opacity: .45; }
+      .acts { display: flex; gap: 8px; justify-content: center; }
+      @keyframes boom { 0% { transform: scale(1.5); filter: brightness(2); } }
+      .playacts { display: flex; justify-content: center; gap: 8px; margin-top: 6px; min-height: 0; }
+      #gamePick { flex-wrap: wrap; justify-content: center; border-radius: 16px; }
+      @media (prefers-reduced-motion: reduce) { .hole.new, .sea .t.new, .ttt .cell.new svg * { animation: none; } }
     </style>
   </head>
   <body>
@@ -105,6 +162,9 @@
         <div class="seg" role="group" aria-label="Game" id="gamePick">
           <button data-g="c4">Connect Four</button>
           <button data-g="checkers">Checkers</button>
+          <button data-g="ttt">Tic-Tac-Toe</button>
+          <button data-g="chess">Chess</button>
+          <button data-g="sea">Sea Battle</button>
         </div>
         <label for="name">Your name</label>
         <input type="text" id="name" maxlength="16" autocomplete="nickname" placeholder="Player" />
@@ -141,6 +201,7 @@
           <div class="panel"><h2 id="oTitle"></h2><p id="oMsg"></p><button class="btn" id="againBtn">Rematch</button></div>
         </div>
       </div>
+      <div class="playacts"><button class="ghost hidden" id="resignBtn">Resign</button></div>
     </section>
     <p class="status" id="status" aria-live="polite"></p>
     <script type="module" src="app.js"></script>
