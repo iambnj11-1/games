@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0c10" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/concretekings/favicon.svg" />
+    <title>Play online · Games by B</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0b0c10; --panel: #15171d; --line: #2a2d36; --text: #ece9e2; --muted: #9a9890; --gold: #e2b54a; --good: #7bd389; --bad: #e2574a; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+      body {
+        background: radial-gradient(1200px 600px at 50% -10%, #1d1f27 0%, var(--bg) 60%) fixed;
+        color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex; flex-direction: column; align-items: center; height: 100dvh;
+        padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+        user-select: none; -webkit-user-select: none;
+      }
+      header { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .back { color: var(--muted); text-decoration: none; font-size: .9rem; padding: 6px 0; white-space: nowrap; }
+      .back:hover, .back:focus-visible { color: var(--gold); }
+      h1 { font: 700 clamp(1.1rem, 5.5vw, 1.6rem)/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .03em; text-transform: uppercase; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .bar { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+      .stats { display: flex; gap: 14px; font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); }
+      .stats b { color: var(--text); }
+      .seg { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+      .seg button { appearance: none; border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; }
+      .seg button[aria-pressed="true"] { background: var(--gold); color: #17130a; }
+      .seg button:focus-visible { outline: 2px solid var(--text); }
+      .ghost { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 14px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+      .ghost:hover, .ghost:focus-visible, .ghost[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); outline: none; }
+      .stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; display: grid; place-items: center; }
+      .overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgba(11,12,16,.55); z-index: 5; }
+      .panel { background: rgba(21,23,29,.96); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; max-width: 300px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+      .panel h2 { margin: 0 0 6px; font: 700 1.6rem/1.1 Impact, "Arial Narrow Bold", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+      .panel p { margin: 0 0 14px; color: var(--muted); font-size: .92rem; }
+      .btn { appearance: none; border: 0; background: var(--gold); color: #17130a; font: 700 1rem/1 system-ui, sans-serif; padding: 12px 22px; border-radius: 999px; cursor: pointer; }
+      .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+      .hidden { display: none !important; }
+      .status { min-height: 1.4em; color: var(--muted); font-size: .95rem; text-align: center; margin: 8px 0 0; }
+      .view { width: 100%; max-width: 560px; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; }
+      .card2 { width: 100%; max-width: 340px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-top: 8px; }
+      .card2 h2 { margin: 0 0 4px; font: 700 1.4rem/1.1 Impact, "Arial Narrow Bold", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+      .card2 p { margin: 0 0 12px; color: var(--muted); font-size: .9rem; }
+      label { display: block; font-size: .8rem; color: var(--muted); margin: 10px 0 4px; }
+      input[type=text] { width: 100%; background: #0b0c10; border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 11px 12px; font: 600 1rem/1 system-ui, sans-serif; }
+      input[type=text]:focus { outline: none; border-color: var(--gold); }
+      #code { text-transform: uppercase; letter-spacing: .3em; text-align: center; font-size: 1.2rem; }
+      .row { display: flex; gap: 8px; align-items: center; }
+      .btn.wide { width: 100%; margin-top: 12px; }
+      .or { text-align: center; color: var(--muted); font-size: .8rem; margin: 16px 0 0; }
+      .err { color: var(--bad); font-size: .88rem; min-height: 1.2em; margin: 10px 0 0; }
+      .big { font: 700 3rem/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .25em; color: var(--gold); text-align: center; margin: 6px 0 10px; padding-left: .25em; }
+      .players { width: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin: 6px 0 8px; font-size: .9rem; }
+      .pl { display: flex; align-items: center; gap: 6px; min-width: 0; }
+      .pl.r { justify-content: flex-end; text-align: right; }
+      .pl span.n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .pl.on { color: var(--text); }
+      .pl.turnnow span.n { color: var(--gold); font-weight: 700; }
+      .dot { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+      .dot.c4-0, .dot.r { background: var(--bad); } .dot.c4-1 { background: var(--gold); } .dot.b { background: #2a2d36; border: 2px solid #5a5f6e; }
+      .net { width: 7px; height: 7px; border-radius: 50%; background: var(--good); flex: none; }
+      .net.off { background: var(--bad); }
+      .score { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 700; }
+      .stage { --cell: 40px; }
+      /* Connect Four */
+      .c4 { position: relative; background: #1f4fb8; border-radius: 16px; padding: 8px; display: grid; grid-template-columns: repeat(7, var(--cell)); gap: 5px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+      .c4 .col { display: grid; grid-template-rows: repeat(6, var(--cell)); gap: 5px; cursor: pointer; border-radius: 999px; outline: none; background: none; border: 0; padding: 0; }
+      .c4 .col:disabled { cursor: default; }
+      .c4 .col:not(:disabled):hover .hole.e, .c4 .col:focus-visible .hole.e { background: #0d1530; }
+      .hole { width: var(--cell); height: var(--cell); border-radius: 50%; background: #0b0c10; box-shadow: inset 0 3px 6px rgba(0,0,0,.6); }
+      .hole.p0 { background: radial-gradient(circle at 35% 35%, #ff8a7a, #e2574a 60%, #a8362b); }
+      .hole.p1 { background: radial-gradient(circle at 35% 35%, #ffe08a, #e2b54a 60%, #a7801f); }
+      .hole.new { animation: drop .35s cubic-bezier(.3,1.4,.6,1); }
+      .hole.win { box-shadow: 0 0 0 3px #fff, 0 0 18px #fff; }
+      @keyframes drop { from { transform: translateY(-160px); opacity: .4; } }
+      /* Checkers */
+      .ck { display: grid; grid-template-columns: repeat(8, var(--cell)); border: 6px solid #3a2a1a; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.5); touch-action: manipulation; }
+      .sq { width: var(--cell); height: var(--cell); display: grid; place-items: center; border: 0; padding: 0; background: #e8d3ad; outline: none; }
+      .sq.dark { background: #6b4a2f; cursor: pointer; }
+      .sq.from { background: #8a6a2f; } .sq.last { background: #7a5a3a; }
+      .sq.to::after { content: ""; width: 34%; height: 34%; border-radius: 50%; background: rgba(226,181,74,.75); }
+      .sq.can .pc { box-shadow: 0 0 0 3px rgba(226,181,74,.9), 0 3px 0 rgba(0,0,0,.35); }
+      .sq:focus-visible { box-shadow: inset 0 0 0 3px #fff; }
+      .pc { width: 80%; height: 80%; border-radius: 50%; display: grid; place-items: center; box-shadow: 0 3px 0 rgba(0,0,0,.35); }
+      .pc.r { background: radial-gradient(circle at 40% 35%, #ff8a7a, #c9402f 65%); border: 2px solid #8a2a1e; }
+      .pc.b { background: radial-gradient(circle at 40% 35%, #5a5f6e, #1c1e24 65%); border: 2px solid #000; }
+      .pc.k::after { content: "♛"; color: var(--gold); font-size: calc(var(--cell) * .4); line-height: 1; text-shadow: 0 1px 0 #000; }
+      @media (prefers-reduced-motion: reduce) { .hole.new { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="back" href="/">&larr; Games</a>
+      <h1 id="title">Play online</h1>
+      <button class="ghost hidden" id="shareBtn">Invite</button>
+    </header>
+
+    <section class="view" id="lobby">
+      <div class="card2">
+        <h2 id="lobbyTitle">Play a friend</h2>
+        <p>Make a room and send the code to a friend. They can play from their own phone.</p>
+        <div class="seg" role="group" aria-label="Game" id="gamePick">
+          <button data-g="c4">Connect Four</button>
+          <button data-g="checkers">Checkers</button>
+        </div>
+        <label for="name">Your name</label>
+        <input type="text" id="name" maxlength="16" autocomplete="nickname" placeholder="Player" />
+        <button class="btn wide" id="makeBtn">Make a room</button>
+        <p class="or">or join a friend's room</p>
+        <div class="row" style="margin-top:6px">
+          <input type="text" id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code" />
+          <button class="ghost" id="joinBtn" style="padding:12px 16px">Join</button>
+        </div>
+        <p class="err" id="err" role="alert"></p>
+      </div>
+    </section>
+
+    <section class="view hidden" id="wait">
+      <div class="card2" style="text-align:center">
+        <h2>Room code</h2>
+        <div class="big" id="bigCode">----</div>
+        <p>Send this code or the link to a friend. The game starts as soon as they join.</p>
+        <button class="btn wide" id="shareBtn2">Send the link</button>
+        <p class="err" id="copied" style="color:var(--good)"></p>
+        <p class="or">Waiting for a friend&hellip;</p>
+      </div>
+    </section>
+
+    <section class="view hidden" id="play">
+      <div class="players">
+        <div class="pl" id="plMe"><span class="dot" id="dotMe"></span><span class="n" id="nmMe">You</span></div>
+        <div class="score" id="score">0 &ndash; 0</div>
+        <div class="pl r" id="plOp"><span class="n" id="nmOp">Friend</span><span class="net" id="netOp" title="Connected"></span><span class="dot" id="dotOp"></span></div>
+      </div>
+      <div class="stage" id="stage">
+        <div id="board"></div>
+        <div class="overlay hidden" id="overlay">
+          <div class="panel"><h2 id="oTitle"></h2><p id="oMsg"></p><button class="btn" id="againBtn">Rematch</button></div>
+        </div>
+      </div>
+    </section>
+    <p class="status" id="status" aria-live="polite"></p>
+    <script type="module" src="app.js"></script>
+    <script src="/feedback.js" defer></script>
+  </body>
+</html>
