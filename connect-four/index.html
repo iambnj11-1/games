@@ -102,7 +102,7 @@
             col.className = 'col'; col.tabIndex = c === cursor ? 0 : -1
             col.setAttribute('role', 'button'); col.setAttribute('aria-label', `Column ${c + 1}`)
             for (let r = ROWS - 1; r >= 0; r--) { const h = document.createElement('div'); h.className = 'hole'; h.dataset.r = r; col.appendChild(h) }
-            col.addEventListener('click', () => humanMove(c))
+            col.dataset.padItem = ''; col.addEventListener('click', () => humanMove(c))
             col.addEventListener('pointerenter', () => col.classList.add('hover'))
             col.addEventListener('pointerleave', () => col.classList.remove('hover'))
             boardEl.appendChild(col); cols.push(col)
@@ -229,5 +229,6 @@
       })()
     </script>
     <script src="/feedback.js" defer></script>
+    <script src="/gamepad.js" data-ui="always" data-board="#board" defer></script>
   </body>
 </html>

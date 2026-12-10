@@ -157,7 +157,7 @@
   let padPrev = []
   function readPad() {
     const pads = navigator.getGamepads ? navigator.getGamepads() : []
-    const gp = [...pads].find(p => p && p.connected)
+    const gp = (window.Pad && window.Pad.read()) || [...pads].find(p => p && p.connected) // all controller slots
     if (!gp) return null
     const btn = i => !!(gp.buttons[i] && gp.buttons[i].pressed)
     const pressed = i => btn(i) && !padPrev[i]
@@ -924,15 +924,9 @@
   syncAuto(); syncSound()
   if (save.unlocked > 1 || save.embers > 0) $('startBtn').textContent = 'Continue'
 
-  // Gamepad on menus: d-pad moves between buttons, A presses, B goes back.
+  // Gamepad on menus: the shared /gamepad.js moves the gold focus ring and A presses.
+  // Here only B or Start to resume from pause.
   function padMenu(pad) {
-    const o = overlays[state]; if (!o) return
-    const btns = [...o.querySelectorAll('button:not(:disabled)')]
-    if (!btns.length) return
-    let i = btns.indexOf(document.activeElement)
-    if (pad.down || pad.right) { btns[(i + 1) % btns.length].focus(); }
-    if (pad.up || pad.left) { btns[(i - 1 + btns.length) % btns.length].focus() }
-    if (pad.a) { (i >= 0 ? btns[i] : btns[0]).click() }
     if (pad.b || pad.start) { if (state === 'paused') resume() }
   }
 

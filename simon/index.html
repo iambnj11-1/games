@@ -71,10 +71,10 @@
     </div>
     <div class="stage" id="stage">
       <div class="ring" id="ring">
-        <button class="pad" data-i="0" aria-label="Green pad"></button>
-        <button class="pad" data-i="1" aria-label="Red pad"></button>
-        <button class="pad" data-i="2" aria-label="Yellow pad"></button>
-        <button class="pad" data-i="3" aria-label="Blue pad"></button>
+        <button class="pad" data-pad-key="Enter" data-i="0" aria-label="Green pad"></button>
+        <button class="pad" data-pad-key="Enter" data-i="1" aria-label="Red pad"></button>
+        <button class="pad" data-pad-key="Enter" data-i="2" aria-label="Yellow pad"></button>
+        <button class="pad" data-pad-key="Enter" data-i="3" aria-label="Blue pad"></button>
         <div class="hub" id="hub"></div>
       </div>
     </div>
@@ -201,5 +201,6 @@
       })()
     </script>
     <script src="/feedback.js" defer></script>
+    <script src="/gamepad.js" data-ui="always" data-board="#ring" defer></script>
   </body>
 </html>

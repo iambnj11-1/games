@@ -4,7 +4,7 @@ export default function Help({ onBack }) {
   return (
     <div className="page">
       <header className="plain-top">
-        <button className="icon-btn" onClick={onBack} aria-label="Back"><Icon name="back" /></button>
+        <button className="icon-btn" data-pad-back onClick={onBack} aria-label="Back"><Icon name="back" /></button>
         <h2>How to play</h2>
       </header>
       <div className="scroll help">

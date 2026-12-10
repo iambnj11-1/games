@@ -82,7 +82,7 @@
     <div class="banner" id="banner"></div>
 
     <!-- Title -->
-    <section class="screen solid" id="sTitle">
+    <section data-pad-scope class="screen solid" id="sTitle">
       <div class="panel">
         <a class="back" href="/">&larr; All games</a>
         <h1>Spark Squad<span class="beta">Beta</span></h1>
@@ -97,7 +97,7 @@
     </section>
 
     <!-- How to play -->
-    <section class="screen solid hidden" id="sHow">
+    <section data-pad-scope class="screen solid hidden" id="sHow">
       <div class="panel">
         <h2>How to play</h2>
         <p>Clear every wave to win the mission. Your two squadmates follow you and shoot on their own. If one gets knocked down, stand next to them to get them back up. If you go down, the mission is lost (you keep the credits you picked up).</p>
@@ -122,7 +122,7 @@
     </section>
 
     <!-- HQ -->
-    <section class="screen solid hidden" id="sHQ">
+    <section data-pad-scope class="screen solid hidden" id="sHQ">
       <div class="panel wide">
         <div class="top"><h2 style="margin:0">Squad HQ</h2><span class="credits" id="hqCredits">0 cr</span></div>
         <div class="tabs" role="tablist">
@@ -138,7 +138,7 @@
     </section>
 
     <!-- Pause -->
-    <section class="screen hidden" id="sPause">
+    <section data-pad-scope class="screen hidden" id="sPause">
       <div class="panel">
         <h2>Paused</h2>
         <p id="pauseInfo"></p>
@@ -151,7 +151,7 @@
     </section>
 
     <!-- Result -->
-    <section class="screen hidden" id="sResult">
+    <section data-pad-scope class="screen hidden" id="sResult">
       <div class="panel">
         <h2 id="rTitle">Mission complete</h2>
         <p id="rMsg"></p>
@@ -164,6 +164,7 @@
     </section>
 
     <script src="/feedback.js" defer></script>
+    <script src="/gamepad.js" data-ui="overlay" defer></script>
     <script>
     (() => {
       'use strict'
@@ -485,10 +486,11 @@
       let padPrev = []
       function readPad() {
         const pads = navigator.getGamepads ? navigator.getGamepads() : []
-        const gp = [...pads].find(p => p && p.connected)
+        const gp = (window.Pad && window.Pad.read()) || [...pads].find(p => p && p.connected) // all controller slots
         if (!gp) return null
         const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed)
-        const pressed = i => b(i) && !padPrev[i]
+        const prev = padPrev // keep last frame's buttons: padPrev is replaced below, before pressed() is called
+        const pressed = i => b(i) && !prev[i]
         const dz = v => Math.abs(v) < .2 ? 0 : v
         const out = { lx: dz(gp.axes[0] || 0), ly: dz(gp.axes[1] || 0), rx: dz(gp.axes[2] || 0), ry: dz(gp.axes[3] || 0), b, pressed }
         padPrev = gp.buttons.map(x => x.pressed)
@@ -526,22 +528,10 @@
         const l = Math.hypot(input.mx, input.my); if (l > 1) { input.mx /= l; input.my /= l }
       }
 
-      // Menu navigation with a controller
-      let padFocus = 0
+      // Menu navigation with a controller: the shared /gamepad.js moves the focus ring and A presses.
+      // Here only B (back), Start (resume) and LB/RB (switch HQ tabs).
       function menuPad() {
         const pad = readPad(); if (!pad) return
-        const scr = [...document.querySelectorAll('.screen')].find(s => !s.classList.contains('hidden')); if (!scr) return
-        const els = [...scr.querySelectorAll('button:not(:disabled), a.back')].filter(el => el.offsetParent)
-        if (!els.length) return
-        const up = pad.pressed(12) || (pad.ly < -.6 && !menuPad.held), down = pad.pressed(13) || (pad.ly > .6 && !menuPad.held)
-        menuPad.held = Math.abs(pad.ly) > .6
-        if (up) padFocus = (padFocus - 1 + els.length) % els.length
-        if (down) padFocus = (padFocus + 1) % els.length
-        padFocus = clamp(padFocus, 0, els.length - 1)
-        document.querySelectorAll('.pad-focus').forEach(x => x.classList.remove('pad-focus'))
-        els[padFocus].classList.add('pad-focus')
-        if (up || down) els[padFocus].scrollIntoView({ block: 'nearest' })
-        if (pad.pressed(0)) { els[padFocus].click(); padFocus = 0 }
         if (pad.pressed(1) || (pad.pressed(9) && mode === 'pause')) { if (mode === 'pause') resume(); else if (mode === 'hq') showTitle() }
         if (mode === 'hq' && (pad.pressed(4) || pad.pressed(5))) { hqTab = hqTab === 'missions' ? 'armory' : 'missions'; renderHQ() }
       }
@@ -1161,7 +1151,7 @@
 
       // ---------- Screens ----------
       const screens = ['sTitle', 'sHow', 'sHQ', 'sPause', 'sResult']
-      function showScreen(id) { for (const s of screens) $(s).classList.toggle('hidden', s !== id); padFocus = 0 }
+      function showScreen(id) { for (const s of screens) $(s).classList.toggle('hidden', s !== id) }
       function setHud(on) {
         $('pauseBtn').classList.toggle('hidden', !on)
         for (const id of ['nadeBtn', 'dashBtn', 'swapBtn']) $(id).classList.toggle('hidden', !(on && isTouch))
@@ -1191,6 +1181,7 @@
             b.querySelector('b').textContent = m.name
             b.querySelector('small').textContent = locked ? 'Clear the mission before this one to unlock.' : `${m.blurb} ${m.waves.length} waves. Reward ${m.reward} cr${done ? ' (half on replay)' : ''}.`
             b.querySelector('.tag').textContent = done ? 'Cleared' : locked ? 'Locked' : 'New'
+            if (i === Math.min(save.cleared, MISSIONS.length - 1)) b.dataset.padDefault = '' // controller ring starts on the next mission
             b.onclick = () => startMission(i)
             L.append(b)
           })

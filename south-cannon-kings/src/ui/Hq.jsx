@@ -13,7 +13,7 @@ export default function Hq({ c, onLaunch, onBuy, onHire, onToggle, onLayLow, onM
   return (
     <div className="page hq">
       <header className="hq-top">
-        <button className="icon-btn" onClick={onTitle} aria-label="Back to title"><Icon name="back" /></button>
+        <button className="icon-btn" data-pad-back onClick={onTitle} aria-label="Back to title"><Icon name="back" /></button>
         <div className="stat"><small>DAY</small>{c.day}</div>
         <div className="stat gold"><small>CASH</small>${c.cash.toLocaleString()}</div>
         <div className="stat"><small>OPS</small>{c.mission}/{MISSIONS.length}</div>

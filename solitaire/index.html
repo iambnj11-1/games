@@ -196,7 +196,7 @@
           const colX = k => k * (cw + gap)
           // Slots: stock, 4 foundations, 7 tableau columns.
           if (!slots.length) {
-            const mk = (txt, fn) => { const s = document.createElement('div'); s.className = 'slot'; s.textContent = txt; if (fn) s.addEventListener('click', fn); table.appendChild(s); slots.push(s); return s }
+            const mk = (txt, fn) => { const s = document.createElement('div'); s.className = 'slot'; s.textContent = txt; if (fn) { s.addEventListener('click', fn); s.dataset.padItem = '' }; table.appendChild(s); slots.push(s); return s }
             mk('↻', tapStock); SUITS.forEach(x => mk(x)); for (let k = 0; k < 7; k++) mk('K')
           }
           slots[0].style.left = colX(0) + 'px'; slots[0].style.top = 0
@@ -247,5 +247,6 @@
       })()
     </script>
     <script src="/feedback.js" defer></script>
+    <script src="/gamepad.js" data-ui="always" data-board="#table" defer></script>
   </body>
 </html>
