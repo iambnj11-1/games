@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0c10" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/concretekings/favicon.svg" />
+    <title>Connect Four · Games by B</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0b0c10; --panel: #15171d; --line: #2a2d36; --text: #ece9e2; --muted: #9a9890; --gold: #e2b54a; --good: #7bd389; --bad: #e2574a; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+      body {
+        background: radial-gradient(1200px 600px at 50% -10%, #1d1f27 0%, var(--bg) 60%) fixed;
+        color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex; flex-direction: column; align-items: center; height: 100dvh;
+        padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+        user-select: none; -webkit-user-select: none;
+      }
+      header { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .back { color: var(--muted); text-decoration: none; font-size: .9rem; padding: 6px 0; white-space: nowrap; }
+      .back:hover, .back:focus-visible { color: var(--gold); }
+      h1 { font: 700 clamp(1.1rem, 5.5vw, 1.6rem)/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .03em; text-transform: uppercase; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .bar { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+      .stats { display: flex; gap: 14px; font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); }
+      .stats b { color: var(--text); }
+      .seg { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+      .seg button { appearance: none; border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; }
+      .seg button[aria-pressed="true"] { background: var(--gold); color: #17130a; }
+      .seg button:focus-visible { outline: 2px solid var(--text); }
+      .ghost { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 14px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+      .ghost:hover, .ghost:focus-visible, .ghost[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); outline: none; }
+      .stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; display: grid; place-items: center; }
+      .overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgba(11,12,16,.55); z-index: 5; }
+      .panel { background: rgba(21,23,29,.96); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; max-width: 300px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+      .panel h2 { margin: 0 0 6px; font: 700 1.6rem/1.1 Impact, "Arial Narrow Bold", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+      .panel p { margin: 0 0 14px; color: var(--muted); font-size: .92rem; }
+      .btn { appearance: none; border: 0; background: var(--gold); color: #17130a; font: 700 1rem/1 system-ui, sans-serif; padding: 12px 22px; border-radius: 999px; cursor: pointer; }
+      .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+      .hidden { display: none !important; }
+      .status { min-height: 1.4em; color: var(--muted); font-size: .95rem; text-align: center; margin: 8px 0 0; }
+      .board { position: relative; background: #1f4fb8; border-radius: 16px; padding: var(--pad); display: grid; grid-template-columns: repeat(7, var(--cell)); gap: var(--gap); box-shadow: 0 10px 30px rgba(0,0,0,.45), inset 0 -4px 0 rgba(0,0,0,.25); touch-action: manipulation; }
+      .col { display: grid; grid-template-rows: repeat(6, var(--cell)); gap: var(--gap); cursor: pointer; border-radius: 999px; outline: none; }
+      .col.hover .hole:not(.p1):not(.p2), .col:focus-visible .hole:not(.p1):not(.p2) { background: #0d1530; }
+      .hole { width: var(--cell); height: var(--cell); border-radius: 50%; background: #0b0c10; box-shadow: inset 0 3px 6px rgba(0,0,0,.6); position: relative; }
+      .hole.p1, .hole.p2 { animation: drop .35s cubic-bezier(.3,1.4,.6,1); }
+      .hole.p1 { background: radial-gradient(circle at 35% 35%, #ff8a7a, #e2574a 60%, #a8362b); }
+      .hole.p2 { background: radial-gradient(circle at 35% 35%, #ffe08a, #e2b54a 60%, #a7801f); }
+      .hole.win { box-shadow: 0 0 0 3px #fff, 0 0 18px #fff; }
+      @keyframes drop { from { transform: translateY(calc(var(--fall) * -1)); } }
+      .turn { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: -2px; margin-right: 6px; }
+      .turn.p1 { background: var(--bad); } .turn.p2 { background: var(--gold); }
+      @media (prefers-reduced-motion: reduce) { .hole.p1, .hole.p2 { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="back" href="/">&larr; Games</a>
+      <h1>Connect Four</h1>
+      <button class="ghost" id="newBtn">New game</button>
+    </header>
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Opponent">
+        <button data-mode="cpu">vs Computer</button>
+        <button data-mode="two">2 Players</button>
+      </div>
+      <div class="stats"><span>You <b id="w1">0</b></span><span id="oppLabel">CPU <b id="w2">0</b></span></div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="board" id="board" role="grid" aria-label="Board"></div>
+      <div class="overlay hidden" id="overlay">
+        <div class="panel"><h2 id="oTitle"></h2><p id="oMsg"></p><button class="btn" id="again">Play again</button></div>
+      </div>
+    </div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <script>
+      (() => {
+        const COLS = 7, ROWS = 6
+        const $ = id => document.getElementById(id)
+        const boardEl = $('board'), stage = $('stage'), statusEl = $('status')
+        const modeBtns = [...document.querySelectorAll('[data-mode]')]
+        let mode = localStorage.getItem('c4.mode') === 'two' ? 'two' : 'cpu'
+        let grid, turn, over, busy, wins = { 1: 0, 2: 0 }, starter = 1, cols = [], cursor = 3
+
+        function newGame() {
+          grid = Array.from({ length: COLS }, () => Array(ROWS).fill(0)) // grid[c][r], r=0 is bottom
+          turn = starter; over = false; busy = false
+          $('overlay').classList.add('hidden')
+          modeBtns.forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode))
+          $('oppLabel').firstChild.textContent = mode === 'cpu' ? 'CPU ' : 'Yellow '
+          boardEl.parentNode && build()
+          update()
+          if (mode === 'cpu' && turn === 2) cpuMove()
+        }
+
+        function build() {
+          boardEl.innerHTML = ''
+          cols = []
+          for (let c = 0; c < COLS; c++) {
+            const col = document.createElement('div')
+            col.className = 'col'; col.tabIndex = c === cursor ? 0 : -1
+            col.setAttribute('role', 'button'); col.setAttribute('aria-label', `Column ${c + 1}`)
+            for (let r = ROWS - 1; r >= 0; r--) { const h = document.createElement('div'); h.className = 'hole'; h.dataset.r = r; col.appendChild(h) }
+            col.addEventListener('click', () => humanMove(c))
+            col.addEventListener('pointerenter', () => col.classList.add('hover'))
+            col.addEventListener('pointerleave', () => col.classList.remove('hover'))
+            boardEl.appendChild(col); cols.push(col)
+          }
+          fit()
+        }
+
+        function hole(c, r) { return cols[c].children[ROWS - 1 - r] }
+        const free = c => grid[c].indexOf(0)
+
+        function place(c, p) {
+          const r = free(c); if (r < 0) return null
+          grid[c][r] = p
+          const h = hole(c, r)
+          h.style.setProperty('--fall', `calc(${ROWS - r} * (var(--cell) + var(--gap)))`)
+          h.classList.add('p' + p)
+          return r
+        }
+
+        function lineAt(g, c, r, p) {
+          for (const [dc, dr] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+            const cells = [[c, r]]
+            for (const s of [1, -1]) {
+              let x = c + dc * s, y = r + dr * s
+              while (x >= 0 && x < COLS && y >= 0 && y < ROWS && g[x][y] === p) { cells.push([x, y]); x += dc * s; y += dr * s }
+            }
+            if (cells.length >= 4) return cells
+          }
+          return null
+        }
+
+        function play(c) {
+          const p = turn, r = place(c, p)
+          if (r === null) return false
+          const line = lineAt(grid, c, r, p)
+          if (line) { line.forEach(([x, y]) => hole(x, y).classList.add('win')); return end(p) }
+          if (grid.every(col => col[ROWS - 1] !== 0)) return end(0)
+          turn = 3 - turn; update()
+          if (mode === 'cpu' && turn === 2) cpuMove()
+          return true
+        }
+
+        function humanMove(c) {
+          if (over || busy || (mode === 'cpu' && turn === 2)) return
+          if (free(c) < 0) return
+          cursor = c; play(c)
+        }
+
+        // Computer: win now, else block, else avoid giving a win, prefer the center; small lookahead.
+        function cpuMove() {
+          busy = true; update()
+          setTimeout(() => {
+            const opts = [...Array(COLS).keys()].filter(c => free(c) >= 0)
+            const tryMove = (g, c, p) => { const r = g[c].indexOf(0); g[c][r] = p; const w = lineAt(g, c, r, p); g[c][r] = 0; return w }
+            let pick = opts.find(c => tryMove(grid, c, 2)) ?? opts.find(c => tryMove(grid, c, 1))
+            if (pick === undefined) {
+              const safe = opts.filter(c => {
+                const r = free(c); grid[c][r] = 2
+                const gives = r + 1 < ROWS && (() => { grid[c][r + 1] = 1; const w = lineAt(grid, c, r + 1, 1); grid[c][r + 1] = 0; return w })()
+                grid[c][r] = 0; return !gives
+              })
+              const pool = safe.length ? safe : opts
+              const score = c => {
+                const r = free(c); let s = 6 - Math.abs(3 - c) * 2 + Math.random() * 2
+                grid[c][r] = 2
+                for (const [dc, dr] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+                  let n = 0
+                  for (const sgn of [1, -1]) { let x = c + dc * sgn, y = r + dr * sgn; while (x >= 0 && x < COLS && y >= 0 && y < ROWS && grid[x][y] === 2) { n++; x += dc * sgn; y += dr * sgn } }
+                  s += n * n * 2
+                }
+                grid[c][r] = 0; return s
+              }
+              pick = pool.sort((a, b) => score(b) - score(a))[0]
+            }
+            busy = false; play(pick)
+          }, 450)
+        }
+
+        function end(p) {
+          over = true
+          if (p) wins[p]++
+          update()
+          const who = p === 1 ? (mode === 'cpu' ? 'You win!' : 'Red wins!') : p === 2 ? (mode === 'cpu' ? 'Computer wins' : 'Yellow wins!') : 'Draw'
+          starter = 3 - starter
+          setTimeout(() => {
+            $('oTitle').textContent = who
+            $('oMsg').textContent = p ? 'Four in a row.' : 'The board is full.'
+            $('overlay').classList.remove('hidden'); $('again').focus({ preventScroll: true })
+          }, 700)
+          return true
+        }
+
+        function update() {
+          $('w1').textContent = wins[1]; $('w2').textContent = wins[2]
+          if (over) return void (statusEl.textContent = '')
+          const name = turn === 1 ? (mode === 'cpu' ? 'Your turn' : "Red's turn") : (mode === 'cpu' ? 'Computer is thinking…' : "Yellow's turn")
+          statusEl.innerHTML = `<span class="turn p${turn}"></span>${name}`
+        }
+
+        function fit() {
+          const r = stage.getBoundingClientRect()
+          const gapR = 0.16
+          const cell = Math.floor(Math.min((r.width - 16) / (COLS + (COLS + 1) * gapR), (r.height - 16) / (ROWS + (ROWS + 1) * gapR), 70))
+          const gap = Math.max(4, Math.round(cell * gapR))
+          boardEl.style.setProperty('--cell', cell + 'px'); boardEl.style.setProperty('--gap', gap + 'px'); boardEl.style.setProperty('--pad', gap + 'px')
+        }
+
+        // Keyboard: arrows pick a column, Enter/Space/Down drops, 1-7 drop directly, N new game.
+        addEventListener('keydown', e => {
+          if (e.key >= '1' && e.key <= '7') return humanMove(+e.key - 1)
+          if (e.key === 'n' || e.key === 'N') return newGame()
+          if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+            e.preventDefault(); cursor = Math.max(0, Math.min(COLS - 1, cursor + (e.key === 'ArrowLeft' ? -1 : 1)))
+            cols.forEach((col, i) => col.tabIndex = i === cursor ? 0 : -1); cols[cursor].focus()
+          } else if ((e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') && document.activeElement?.classList.contains('col')) {
+            e.preventDefault(); humanMove(cursor)
+          }
+        })
+        modeBtns.forEach(b => b.addEventListener('click', () => { mode = b.dataset.mode; localStorage.setItem('c4.mode', mode); wins = { 1: 0, 2: 0 }; starter = 1; newGame() }))
+        $('newBtn').addEventListener('click', newGame)
+        $('again').addEventListener('click', newGame)
+        addEventListener('resize', fit)
+        build(); newGame()
+      })()
+    </script>
+  </body>
+</html>
