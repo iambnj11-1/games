@@ -44,7 +44,8 @@ export function makeInput(touchRoot) {
     if (held.right) steer += 1
     if (held.brake) brake = true
     let boost = pressed.boost, thr = pressed.throw, pause = pressed.pause
-    const pad = navigator.getGamepads?.()[0]
+    // every connected controller, not only slot 0 (shared helper /gamepad.js merges them)
+    const pad = window.Pad?.read() || [...(navigator.getGamepads?.() || [])].find(p => p && p.connected)
     if (pad) {
       const x = pad.axes[0] || 0
       if (Math.abs(x) > 0.15) steer += x

@@ -1,0 +1,225 @@
+// Shared game controller (gamepad) helper for every game on the site.
+//
+// Add to a game page:   <script src="/gamepad.js" defer></script>
+// Options go on that script tag as data- attributes:
+//   data-ui="always"    controller moves a gold focus ring around buttons and links (default)
+//   data-ui="overlay"   only while an overlay or dialog is showing (menus, pause, game over);
+//                       during play the game reads the pad itself (window.Pad.read())
+//   data-ui="off"       never move the focus ring
+//   data-keys="up:ArrowUp,down:ArrowDown,left:ArrowLeft,right:ArrowRight,a:Space,b:Escape,start:KeyP"
+//                       while the focus ring is not in use, controller presses are sent to the
+//                       game as these keyboard keys, so games with keyboard controls work as is
+//   data-start="#pauseBtn"  Start button clicks the first visible match
+// Mark buttons in the page with:
+//   data-pad-back       B button clicks it (for example Resume or Back in a menu)
+//   data-pad-default    where the focus ring starts in that screen (else the first gold .btn)
+//
+// Buttons (standard layout, Xbox names): A = confirm, B = back, Start = pause,
+// d-pad or left stick = move. All connected controllers are read, not only the first.
+;(() => {
+  if (window.Pad) return
+  const me = document.currentScript
+  const opt = k => me?.dataset[k]
+  const uiMode = opt('ui') || 'always'
+  const keyMap = {}
+  for (const part of (opt('keys') || '').split(',')) {
+    const [btn, code] = part.split(':').map(s => s && s.trim())
+    if (btn && code) keyMap[btn] = code
+  }
+  const BTN = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, back: 8, start: 9, up: 12, down: 13, left: 14, right: 15 }
+  const DEAD = 0.5
+
+  const style = document.createElement('style')
+  style.textContent = '.pad-focus{outline:3px solid #f2c14e!important;outline-offset:3px!important;box-shadow:0 0 0 6px rgba(242,193,78,.25)!important}' +
+    '.pad-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#17130a;color:#f2c14e;border:1px solid #f2c14e;border-radius:999px;padding:8px 14px;font:600 .85rem/1 system-ui,sans-serif;pointer-events:none;transition:opacity .3s}'
+  document.head.appendChild(style)
+
+  // ---------- reading the controllers ----------
+  const pads = () => [...(navigator.getGamepads?.() || [])].filter(p => p && p.connected)
+  // All connected controllers merged into one: a button is down if it is down on any pad,
+  // each stick axis takes the strongest value.
+  function read() {
+    const list = pads()
+    if (!list.length) return null
+    const buttons = [], axes = []
+    for (const p of list) {
+      p.buttons.forEach((b, i) => {
+        const cur = buttons[i] || (buttons[i] = { pressed: false, value: 0 })
+        cur.pressed = cur.pressed || b.pressed
+        cur.value = Math.max(cur.value, b.value || (b.pressed ? 1 : 0))
+      })
+      p.axes.forEach((v, i) => { if (Math.abs(v) > Math.abs(axes[i] || 0)) axes[i] = v })
+    }
+    return { buttons, axes, count: list.length }
+  }
+  // the 8 named directions/buttons the helper cares about, as booleans
+  function named(s) {
+    if (!s) return {}
+    const b = i => !!s.buttons[i]?.pressed
+    const x = s.axes[0] || 0, y = s.axes[1] || 0
+    return {
+      up: b(BTN.up) || y < -DEAD, down: b(BTN.down) || y > DEAD,
+      left: b(BTN.left) || x < -DEAD, right: b(BTN.right) || x > DEAD,
+      a: b(BTN.a), b: b(BTN.b), x: b(BTN.x), y: b(BTN.y),
+      lb: b(BTN.lb), rb: b(BTN.rb), start: b(BTN.start), back: b(BTN.back),
+    }
+  }
+
+  // ---------- focus ring navigation ----------
+  const visible = el => {
+    if (!el.isConnected || el.disabled || el.closest('.hidden,[hidden],[aria-hidden="true"],[inert]')) return false
+    const r = el.getBoundingClientRect()
+    if (r.width < 2 || r.height < 2) return false
+    const cs = getComputedStyle(el)
+    return cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity !== 0
+  }
+  const FOCUSABLE = 'button,a[href],select,input:not([type=hidden]):not([type=text]):not([type=search]):not([type=email]):not([type=password]),[tabindex]:not([tabindex="-1"]),[data-pad-item]'
+  // the screen on top: the last visible overlay/dialog, else the whole page
+  function scope() {
+    const layers = [...document.querySelectorAll('.overlay,[role=dialog],dialog[open],[data-pad-scope]')].filter(el => {
+      if (el.closest('.hidden,[hidden]')) return false
+      const cs = getComputedStyle(el)
+      return cs.display !== 'none' && cs.visibility !== 'hidden' && el.getBoundingClientRect().width > 0
+    })
+    return layers.length ? layers[layers.length - 1] : null
+  }
+  function uiActive() {
+    if (uiMode === 'off') return false
+    if (typeof Pad.uiWhen === 'function') return !!Pad.uiWhen()
+    if (uiMode === 'overlay') return !!scope()
+    return true
+  }
+  function items() {
+    const root = scope()
+    const list = [...(root || document).querySelectorAll(FOCUSABLE)]
+    // keep the page's own back link reachable from a menu overlay
+    if (root) for (const el of document.querySelectorAll('a.back,[data-pad-always]')) if (!list.includes(el)) list.push(el)
+    return list.filter(visible)
+  }
+  let current = null
+  function setFocus(el) {
+    if (current && current !== el) current.classList.remove('pad-focus')
+    current = el
+    if (!el) return
+    el.classList.add('pad-focus')
+    try { el.focus({ preventScroll: true }) } catch {}
+    el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }
+  function pickDefault(list) {
+    return list.find(el => el.matches('[data-pad-default]')) || list.find(el => el.matches('[autofocus]')) ||
+      list.find(el => el.matches('.btn') && !el.matches('a.back')) || list.find(el => !el.matches('a.back')) || list[0]
+  }
+  function ensureFocus(list) {
+    if (current && list.includes(current)) return false
+    setFocus(pickDefault(list) || null)
+    return true
+  }
+  const center = r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 })
+  function move(dir) {
+    const list = items()
+    if (!list.length) return
+    if (ensureFocus(list)) return
+    if (current.matches('input[type=range]') && (dir === 'left' || dir === 'right')) {
+      dir === 'left' ? current.stepDown() : current.stepUp()
+      current.dispatchEvent(new Event('input', { bubbles: true })); current.dispatchEvent(new Event('change', { bubbles: true }))
+      return
+    }
+    const from = center(current.getBoundingClientRect())
+    let best = null, bestScore = Infinity
+    for (const el of list) {
+      if (el === current) continue
+      const c = center(el.getBoundingClientRect())
+      const dx = c.x - from.x, dy = c.y - from.y
+      const main = dir === 'left' ? -dx : dir === 'right' ? dx : dir === 'up' ? -dy : dy
+      const side = dir === 'left' || dir === 'right' ? Math.abs(dy) : Math.abs(dx)
+      if (main <= 2) continue
+      const score = main + side * 2.5
+      if (score < bestScore) { bestScore = score; best = el }
+    }
+    if (best) setFocus(best)
+  }
+  function press() {
+    const list = items()
+    if (!list.length) return
+    ensureFocus(list)
+    if (!current) return
+    if (current.matches('select')) { current.selectedIndex = (current.selectedIndex + 1) % current.options.length; current.dispatchEvent(new Event('change', { bubbles: true })); return }
+    current.click()
+  }
+  function clickFirst(sel) {
+    if (!sel) return false
+    const el = [...document.querySelectorAll(sel)].find(visible)
+    if (el) { el.click(); return true }
+    return false
+  }
+  const back = () => clickFirst('[data-pad-back]')
+
+  // ---------- keyboard bridge for games with keyboard controls ----------
+  const sentDown = new Set()
+  function sendKey(code, down) {
+    const key = { Space: ' ', Enter: 'Enter', Escape: 'Escape', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight' }[code] ||
+      (code.startsWith('Key') ? code.slice(3).toLowerCase() : code.startsWith('Digit') ? code.slice(5) : code)
+    const keyCode = { Space: 32, Enter: 13, Escape: 27, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 }[code] || key.toUpperCase().charCodeAt(0)
+    const ev = new KeyboardEvent(down ? 'keydown' : 'keyup', { key, code, keyCode, which: keyCode, bubbles: true, cancelable: true })
+    const target = document.activeElement && document.activeElement !== document.body ? document.activeElement : document
+    target.dispatchEvent(ev)
+    down ? sentDown.add(code) : sentDown.delete(code)
+  }
+  function releaseKeys() { for (const c of [...sentDown]) sendKey(c, false) }
+
+  // ---------- loop ----------
+  let prev = {}, checkAt = 0, repeatAt = {}, toastShown = false, wasUi = false
+  const NAV = ['up', 'down', 'left', 'right']
+  function toast(text) {
+    const t = document.createElement('div')
+    t.className = 'pad-toast'; t.textContent = text
+    document.body.appendChild(t)
+    setTimeout(() => { t.style.opacity = '0' }, 1800)
+    setTimeout(() => t.remove(), 2200)
+  }
+  function tick(now) {
+    const s = read()
+    const n = named(s)
+    if (s && !toastShown && Object.values(n).some(Boolean)) { toastShown = true; toast('🎮 Controller ready') }
+    const edge = k => n[k] && !prev[k]
+    const ui = !!s && uiActive()
+    if (ui !== wasUi) { if (ui) releaseKeys(); else setFocus(null); wasUi = ui }
+    if (ui) {
+      // show the ring on the main button as soon as a menu opens, so A clearly does something
+      if (now >= checkAt) { checkAt = now + 250; const list = items(); if (list.length) ensureFocus(list) }
+      for (const d of NAV) {
+        if (edge(d)) { move(d); repeatAt[d] = now + 380 }
+        else if (n[d] && now >= (repeatAt[d] || 0)) { move(d); repeatAt[d] = now + 130 }
+      }
+      if (edge('a')) press()
+      if (edge('b')) back()
+      if (edge('start')) clickFirst(opt('start'))
+    } else if (s) {
+      if (edge('start')) clickFirst(opt('start'))
+      for (const [btn, code] of Object.entries(keyMap)) {
+        if (n[btn] && !sentDown.has(code)) sendKey(code, true)
+        else if (!n[btn] && sentDown.has(code)) {
+          // another button may still hold the same key
+          if (!Object.entries(keyMap).some(([b2, c2]) => c2 === code && n[b2])) sendKey(code, false)
+        }
+      }
+    } else if (sentDown.size) releaseKeys()
+    for (const k in Pad._listeners) if (edge(k)) for (const fn of Pad._listeners[k]) fn()
+    prev = n
+    requestAnimationFrame(tick)
+  }
+  // a mouse click or touch hides the focus ring
+  addEventListener('pointerdown', () => setFocus(null), { capture: true })
+  addEventListener('blur', releaseKeys)
+  addEventListener('gamepadconnected', () => { if (!toastShown) { toastShown = true; toast('🎮 Controller ready') } })
+
+  const Pad = window.Pad = {
+    BTN, read, named,
+    connected: () => pads().length > 0,
+    uiWhen: null, // set to () => true/false to decide when the focus ring is used
+    _listeners: {},
+    on(btn, fn) { (this._listeners[btn] || (this._listeners[btn] = [])).push(fn) },
+    focus: setFocus,
+  }
+  requestAnimationFrame(tick)
+})()
