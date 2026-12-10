@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0c10" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/concretekings/favicon.svg" />
+    <title>Sky Hopper · Games by B</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0b0c10; --panel: #15171d; --line: #2a2d36; --text: #ece9e2; --muted: #9a9890; --gold: #e2b54a; --good: #7bd389; --bad: #e2574a; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+      body {
+        background: radial-gradient(1200px 600px at 50% -10%, #1d1f27 0%, var(--bg) 60%) fixed;
+        color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex; flex-direction: column; align-items: center; height: 100dvh;
+        padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+        user-select: none; -webkit-user-select: none;
+      }
+      header { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .back { color: var(--muted); text-decoration: none; font-size: .9rem; padding: 6px 0; white-space: nowrap; }
+      .back:hover, .back:focus-visible { color: var(--gold); }
+      h1 { font: 700 clamp(1.1rem, 5.5vw, 1.6rem)/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .03em; text-transform: uppercase; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .bar { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+      .stats { display: flex; gap: 14px; font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); }
+      .stats b { color: var(--text); }
+      .seg { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+      .seg button { appearance: none; border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; }
+      .seg button[aria-pressed="true"] { background: var(--gold); color: #17130a; }
+      .seg button:focus-visible { outline: 2px solid var(--text); }
+      .ghost { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 14px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+      .ghost:hover, .ghost:focus-visible, .ghost[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); outline: none; }
+      .stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; display: grid; place-items: center; }
+      .overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgba(11,12,16,.55); z-index: 5; }
+      .panel { background: rgba(21,23,29,.96); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; max-width: 300px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+      .panel h2 { margin: 0 0 6px; font: 700 1.6rem/1.1 Impact, "Arial Narrow Bold", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+      .panel p { margin: 0 0 14px; color: var(--muted); font-size: .92rem; }
+      .btn { appearance: none; border: 0; background: var(--gold); color: #17130a; font: 700 1rem/1 system-ui, sans-serif; padding: 12px 22px; border-radius: 999px; cursor: pointer; }
+      .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+      .hidden { display: none !important; }
+      .status { min-height: 1.4em; color: var(--muted); font-size: .95rem; text-align: center; margin: 8px 0 0; }
+      .stage canvas { display: block; border: 2px solid var(--line); border-radius: 12px; touch-action: none; cursor: pointer; }
+      @media (hover: none) { .keyhint { display: none; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="back" href="/">&larr; Games</a>
+      <h1>Sky Hopper</h1>
+      <button class="ghost" id="soundBtn" aria-pressed="true">Sound on</button>
+    </header>
+    <div class="bar">
+      <div class="stats"><span>Score <b id="score">0</b></span></div>
+      <div class="stats"><span>Best <b id="best">0</b></span></div>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="cv" aria-label="Sky"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="panel"><h2 id="oTitle">Sky Hopper</h2><p id="oMsg">Tap to hop. Fly through the gaps between the towers.</p><button class="btn" id="go">Play</button></div>
+      </div>
+    </div>
+    <p class="status keyhint" id="status">Tap, click, or press Space to hop.</p>
+    <script>
+      (() => {
+        const $ = id => document.getElementById(id)
+        const cv = $('cv'), c = cv.getContext('2d'), stage = $('stage')
+        const CW = 300, CH = 460, GROUND = 420, GAP0 = 130, TW = 52, SPEED = 120, G = 900, HOP = -290
+        let scale = 1, dpr = 1, p, towers, score, state = 'menu', last = 0, dist = 0, ac, t0 = 0
+        let best = Number(localStorage.getItem('sh.best.v1') || 0), sound = localStorage.getItem('sh.sound') !== 'off'
+        const stars = Array.from({ length: 40 }, () => ({ x: Math.random() * CW, y: Math.random() * 300, r: Math.random() * 1.3 + .3 }))
+        const skyline = Array.from({ length: 16 }, (_, i) => ({ x: i * 24, h: 30 + Math.random() * 70 }))
+
+        function beep(f, ms, type = 'square', vol = .06) {
+          if (!sound) return
+          try {
+            ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume()
+            const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime
+            o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.5, t + ms / 1000)
+            g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + ms / 1000)
+            o.connect(g).connect(ac.destination); o.start(t); o.stop(t + ms / 1000)
+          } catch {}
+        }
+        function reset() {
+          p = { x: 80, y: 200, vy: 0, rot: 0 }; towers = []; score = 0; dist = 0
+          for (let i = 0; i < 3; i++) addTower(CW + 60 + i * 170)
+          $('score').textContent = 0
+        }
+        function addTower(x) {
+          const gap = Math.max(100, GAP0 - score * 1.5)
+          const top = 50 + Math.random() * (GROUND - gap - 100)
+          towers.push({ x, top, gap, scored: false, lights: Array.from({ length: 24 }, () => Math.random() < .35) })
+        }
+        function start() { reset(); state = 'ready'; $('overlay').classList.add('hidden') }
+        function hop() {
+          if (state === 'ready') state = 'play'
+          if (state !== 'play') return
+          p.vy = HOP; beep(520, 90, 'triangle')
+        }
+        function crash() {
+          state = 'over'; beep(140, 350, 'sawtooth', .08)
+          const nb = score > best; if (nb) { best = score; localStorage.setItem('sh.best.v1', best); $('best').textContent = best }
+          setTimeout(() => {
+            $('oTitle').textContent = 'Crashed!'; $('oMsg').textContent = 'Score ' + score + '.' + (nb && score ? ' New best!' : ' Best ' + best + '.')
+            $('go').textContent = 'Fly again'; $('overlay').classList.remove('hidden'); $('go').focus()
+          }, 500)
+        }
+        function update(dt) {
+          const s = dt / 1000
+          if (state === 'ready') { p.y = 200 + Math.sin(performance.now() / 250) * 6; return }
+          p.vy += G * s; p.y += p.vy * s
+          p.rot = Math.max(-0.5, Math.min(1.2, p.vy / 450))
+          if (state === 'over') { if (p.y > GROUND - 10) { p.y = GROUND - 10; p.vy = 0 } return }
+          dist += SPEED * s
+          const sp = SPEED + Math.min(60, score * 2)
+          towers.forEach(t => t.x -= sp * s)
+          if (towers[0].x < -TW) { towers.shift(); addTower(towers[towers.length - 1].x + 170) }
+          for (const t of towers) {
+            if (!t.scored && t.x + TW < p.x - 10) { t.scored = true; score++; $('score').textContent = score; beep(880, 80, 'sine', .05) }
+            const inX = p.x + 9 > t.x && p.x - 9 < t.x + TW
+            if (inX && (p.y - 9 < t.top || p.y + 9 > t.top + t.gap)) return crash()
+          }
+          if (p.y + 10 > GROUND) { p.y = GROUND - 10; return crash() }
+          if (p.y < -20) { p.y = -20; p.vy = 0 }
+        }
+        function draw() {
+          c.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0)
+          const sky = c.createLinearGradient(0, 0, 0, GROUND); sky.addColorStop(0, '#141a2e'); sky.addColorStop(1, '#2a2340')
+          c.fillStyle = sky; c.fillRect(0, 0, CW, CH)
+          c.fillStyle = '#ece9e2'; stars.forEach(s => { c.globalAlpha = .5; c.beginPath(); c.arc(s.x, s.y, s.r, 0, 7); c.fill() }); c.globalAlpha = 1
+          c.fillStyle = '#f1ede3'; c.beginPath(); c.arc(240, 70, 18, 0, 7); c.fill(); c.fillStyle = '#141a2e'; c.beginPath(); c.arc(248, 64, 16, 0, 7); c.fill()
+          // Far skyline drifts slowly
+          c.fillStyle = '#1c1d2a'
+          skyline.forEach(b => { const x = ((b.x - dist * .2) % (CW + 24) + CW + 24) % (CW + 24) - 24; c.fillRect(x, GROUND - b.h, 22, b.h) })
+          if (towers) for (const t of towers) {
+            tower(t.x, 0, t.top, t, true); tower(t.x, t.top + t.gap, GROUND - t.top - t.gap, t, false)
+          }
+          c.fillStyle = '#15171d'; c.fillRect(0, GROUND, CW, CH - GROUND)
+          c.fillStyle = '#e2b54a'; for (let x = -((dist) % 30); x < CW; x += 30) c.fillRect(x, GROUND + 18, 16, 3)
+          if (p) hopper()
+          if (state === 'ready') { c.fillStyle = 'rgba(236,233,226,.8)'; c.font = '600 15px system-ui, sans-serif'; c.textAlign = 'center'; c.fillText('Tap to start', CW / 2, 300) }
+          if (state === 'play' || state === 'over') { c.fillStyle = 'rgba(236,233,226,.9)'; c.font = '700 40px Impact, "Arial Narrow Bold", sans-serif'; c.textAlign = 'center'; c.fillText(score, CW / 2, 60) }
+        }
+        function tower(x, y, h, t, top) {
+          c.fillStyle = '#2f333f'; c.fillRect(x, y, TW, h)
+          c.fillStyle = '#3a3f4d'; c.fillRect(x - 4, top ? y + h - 12 : y, TW + 8, 12)
+          c.fillStyle = '#e2b54a'
+          let i = 0
+          for (let wy = top ? y + h - 26 : y + 18; top ? wy > y : wy < y + h - 8; wy += top ? -16 : 16) for (let wx = 0; wx < 3; wx++) { if (t.lights[i++ % 24]) c.fillRect(x + 8 + wx * 14, wy, 8, 8) }
+        }
+        function hopper() {
+          c.save(); c.translate(p.x, p.y); c.rotate(p.rot)
+          // A little paper plane with a glowing trail dot.
+          c.fillStyle = '#e2b54a'; c.beginPath(); c.moveTo(14, 0); c.lineTo(-12, -10); c.lineTo(-6, 0); c.lineTo(-12, 10); c.closePath(); c.fill()
+          c.fillStyle = '#a7801f'; c.beginPath(); c.moveTo(14, 0); c.lineTo(-6, 0); c.lineTo(-12, 10); c.closePath(); c.fill()
+          c.restore()
+        }
+        function size() {
+          const st = stage.getBoundingClientRect()
+          scale = Math.max(0.5, Math.min((st.width - 8) / CW, (st.height - 8) / CH, 1.6)); dpr = devicePixelRatio || 1
+          cv.width = CW * scale * dpr; cv.height = CH * scale * dpr; cv.style.width = CW * scale + 'px'; cv.style.height = CH * scale + 'px'
+        }
+        function loop(t) { const dt = Math.min(34, t - last); last = t; if (state !== 'menu') update(dt); draw(); requestAnimationFrame(loop) }
+        cv.addEventListener('pointerdown', e => { e.preventDefault(); if (state === 'ready' || state === 'play') hop() })
+        document.addEventListener('keydown', e => {
+          if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
+          if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') {
+            e.preventDefault()
+            if (state === 'ready' || state === 'play') hop()
+            else if (document.activeElement !== $('go') && (state === 'menu' || (state === 'over' && !$('overlay').classList.contains('hidden')))) start()
+          } else if (e.key === 'Enter' && document.activeElement !== $('go') && (state === 'menu' || state === 'over')) start()
+        })
+        $('go').addEventListener('click', start)
+        $('soundBtn').addEventListener('click', () => { sound = !sound; localStorage.setItem('sh.sound', sound ? 'on' : 'off'); syncSound() })
+        function syncSound() { $('soundBtn').textContent = sound ? 'Sound on' : 'Sound off'; $('soundBtn').setAttribute('aria-pressed', String(sound)) }
+        $('best').textContent = best; syncSound(); reset(); state = 'menu'
+        addEventListener('resize', size); size(); requestAnimationFrame(t => { last = t; loop(t) })
+      })()
+    </script>
+  </body>
+</html>

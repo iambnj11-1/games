@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0c10" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/concretekings/favicon.svg" />
+    <title>Paddle Ball · Games by B</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0b0c10; --panel: #15171d; --line: #2a2d36; --text: #ece9e2; --muted: #9a9890; --gold: #e2b54a; --good: #7bd389; --bad: #e2574a; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+      body {
+        background: radial-gradient(1200px 600px at 50% -10%, #1d1f27 0%, var(--bg) 60%) fixed;
+        color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex; flex-direction: column; align-items: center; height: 100dvh;
+        padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+        user-select: none; -webkit-user-select: none;
+      }
+      header { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .back { color: var(--muted); text-decoration: none; font-size: .9rem; padding: 6px 0; white-space: nowrap; }
+      .back:hover, .back:focus-visible { color: var(--gold); }
+      h1 { font: 700 clamp(1.1rem, 5.5vw, 1.6rem)/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .03em; text-transform: uppercase; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .bar { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+      .stats { display: flex; gap: 14px; font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); }
+      .stats b { color: var(--text); }
+      .seg { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+      .seg button { appearance: none; border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; }
+      .seg button[aria-pressed="true"] { background: var(--gold); color: #17130a; }
+      .seg button:focus-visible { outline: 2px solid var(--text); }
+      .ghost { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 14px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+      .ghost:hover, .ghost:focus-visible, .ghost[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); outline: none; }
+      .stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; display: grid; place-items: center; }
+      .overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgba(11,12,16,.55); z-index: 5; }
+      .panel { background: rgba(21,23,29,.96); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; max-width: 300px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+      .panel h2 { margin: 0 0 6px; font: 700 1.6rem/1.1 Impact, "Arial Narrow Bold", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+      .panel p { margin: 0 0 14px; color: var(--muted); font-size: .92rem; }
+      .btn { appearance: none; border: 0; background: var(--gold); color: #17130a; font: 700 1rem/1 system-ui, sans-serif; padding: 12px 22px; border-radius: 999px; cursor: pointer; }
+      .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+      .hidden { display: none !important; }
+      .status { min-height: 1.4em; color: var(--muted); font-size: .95rem; text-align: center; margin: 8px 0 0; }
+      .stage canvas { display: block; background: #0f1014; border: 2px solid var(--line); border-radius: 12px; touch-action: none; }
+      @media (hover: none) { .keyhint { display: none; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="back" href="/">&larr; Games</a>
+      <h1>Paddle Ball</h1>
+      <button class="ghost" id="pauseBtn">Pause</button>
+    </header>
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Opponent">
+        <button data-mode="cpu">vs Computer</button>
+        <button data-mode="two">2 Players</button>
+      </div>
+      <div class="stats"><span>First to <b>7</b></span><span>Wins <b id="wins">0</b></span></div>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="cv" aria-label="Court"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="panel"><h2 id="oTitle">Paddle Ball</h2><p id="oMsg">Slide your finger to move your paddle (the gold one at the bottom). Don't let the ball past you.</p><button class="btn" id="go">Play</button></div>
+      </div>
+    </div>
+    <p class="status keyhint" id="status">Keys: ← → or A D. Player 2: J L.</p>
+    <script>
+      (() => {
+        const $ = id => document.getElementById(id)
+        const cv = $('cv'), c = cv.getContext('2d'), stage = $('stage')
+        const modeBtns = [...document.querySelectorAll('[data-mode]')]
+        let mode = localStorage.getItem('pb.mode') === 'two' ? 'two' : 'cpu'
+        let wins = Number(localStorage.getItem('pb.wins.v1') || 0)
+        // Court in logical units: 300 wide x 480 tall. Player 1 bottom, player 2 / CPU top.
+        const CW = 300, CH = 480, PW = 60, PH = 8, R = 6, WIN = 7
+        let scale = 1, p1, p2, ball, s1, s2, state = 'menu', last = 0, serveT = 0, server = 1, keys = {}, touches = {}
+
+        function reset() { p1 = { x: CW / 2 }; p2 = { x: CW / 2 }; s1 = 0; s2 = 0; server = 1; serve() }
+        function serve() {
+          ball = { x: CW / 2, y: CH / 2, vx: 0, vy: 0, sp: 230 }
+          serveT = 900
+        }
+        function launch() {
+          const ang = (Math.random() * 0.8 - 0.4)
+          const dir = server === 1 ? -1 : 1
+          ball.vx = Math.sin(ang) * ball.sp; ball.vy = Math.cos(ang) * ball.sp * dir
+        }
+        function start() { reset(); state = 'play'; $('overlay').classList.add('hidden'); $('pauseBtn').textContent = 'Pause'; last = performance.now() }
+        function pause(p) {
+          if (state !== 'play' && state !== 'paused') return
+          state = p ? 'paused' : 'play'; $('pauseBtn').textContent = p ? 'Resume' : 'Pause'
+          if (p) { $('oTitle').textContent = 'Paused'; $('oMsg').textContent = s1 + ' – ' + s2; $('go').textContent = 'Resume'; $('overlay').classList.remove('hidden') }
+          else { $('overlay').classList.add('hidden'); last = performance.now() }
+        }
+        function end() {
+          state = 'over'
+          const youWin = s1 > s2
+          if (mode === 'cpu' && youWin) { wins++; localStorage.setItem('pb.wins.v1', wins); $('wins').textContent = wins }
+          $('oTitle').textContent = mode === 'two' ? (youWin ? 'Bottom wins!' : 'Top wins!') : (youWin ? 'You win!' : 'Computer wins')
+          $('oMsg').textContent = s1 + ' – ' + s2
+          $('go').textContent = 'Play again'; $('overlay').classList.remove('hidden'); $('go').focus()
+        }
+
+        function update(dt) {
+          const sec = dt / 1000, sp = 360 * sec
+          if (keys.ArrowLeft || keys.a) p1.x -= sp
+          if (keys.ArrowRight || keys.d) p1.x += sp
+          if (mode === 'two') { if (keys.j) p2.x -= sp; if (keys.l) p2.x += sp }
+          else {
+            // CPU follows the ball with a speed cap and a small aiming error.
+            const target = ball.vy < 0 ? ball.x + (ball.err || 0) : CW / 2
+            const max = (150 + Math.min(120, s1 * 18)) * sec
+            p2.x += Math.max(-max, Math.min(max, target - p2.x))
+          }
+          for (const p of [p1, p2]) p.x = Math.max(PW / 2, Math.min(CW - PW / 2, p.x))
+          if (serveT > 0) { serveT -= dt; if (serveT <= 0) launch(); return }
+          ball.x += ball.vx * sec; ball.y += ball.vy * sec
+          if (ball.x < R) { ball.x = R; ball.vx = Math.abs(ball.vx) }
+          if (ball.x > CW - R) { ball.x = CW - R; ball.vx = -Math.abs(ball.vx) }
+          const hit = (p, py, dir) => {
+            if (Math.abs(ball.x - p.x) <= PW / 2 + R) {
+              const off = (ball.x - p.x) / (PW / 2)
+              ball.sp = Math.min(560, ball.sp * 1.06)
+              const ang = off * 1.0
+              ball.vx = Math.sin(ang) * ball.sp; ball.vy = Math.cos(ang) * ball.sp * dir
+              ball.y = py
+              ball.err = (Math.random() - 0.5) * 50
+            }
+          }
+          if (ball.vy > 0 && ball.y >= CH - 20 - R && ball.y <= CH - 20 + PH) hit(p1, CH - 20 - R, -1)
+          if (ball.vy < 0 && ball.y <= 20 + PH + R && ball.y >= 20) hit(p2, 20 + PH + R, 1)
+          if (ball.y > CH + R) { s2++; server = 2; point() }
+          else if (ball.y < -R) { s1++; server = 1; point() }
+        }
+        function point() { if (s1 >= WIN || s2 >= WIN) end(); else serve() }
+
+        function draw() {
+          c.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0)
+          c.clearRect(0, 0, CW, CH)
+          c.strokeStyle = '#2a2d36'; c.setLineDash([8, 8]); c.lineWidth = 2
+          c.beginPath(); c.moveTo(0, CH / 2); c.lineTo(CW, CH / 2); c.stroke(); c.setLineDash([])
+          c.fillStyle = 'rgba(236,233,226,.14)'; c.font = '700 64px Impact, "Arial Narrow Bold", sans-serif'; c.textAlign = 'center'
+          c.fillText(s2 ?? 0, CW / 2, CH / 2 - 40); c.fillText(s1 ?? 0, CW / 2, CH / 2 + 90)
+          if (!p1) return
+          c.fillStyle = '#e2574a'; rr(p2.x - PW / 2, 20, PW, PH)
+          c.fillStyle = '#e2b54a'; rr(p1.x - PW / 2, CH - 20, PW, PH)
+          if (state !== 'over') { c.fillStyle = '#ece9e2'; c.beginPath(); c.arc(ball.x, ball.y, R, 0, 7); c.fill() }
+        }
+        function rr(x, y, w, h) { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, 4) : c.rect(x, y, w, h); c.fill() }
+
+        let dpr = 1
+        function size() {
+          const st = stage.getBoundingClientRect()
+          scale = Math.max(0.5, Math.min((st.width - 8) / CW, (st.height - 8) / CH, 1.6))
+          dpr = devicePixelRatio || 1
+          cv.width = CW * scale * dpr; cv.height = CH * scale * dpr
+          cv.style.width = CW * scale + 'px'; cv.style.height = CH * scale + 'px'
+        }
+        function loop(t) {
+          const dt = Math.min(40, t - last); last = t
+          if (state === 'play') update(dt)
+          draw(); requestAnimationFrame(loop)
+        }
+        // Touch / mouse: each pointer moves the paddle on its half of the court.
+        function pointer(e) {
+          const r = cv.getBoundingClientRect()
+          const x = (e.clientX - r.left) / scale, y = (e.clientY - r.top) / scale
+          if (mode === 'two' && y < CH / 2) p2 && (p2.x = x); else p1 && (p1.x = x)
+        }
+        cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pointer(e) })
+        cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons || e.pressure) pointer(e) })
+        document.addEventListener('keydown', e => {
+          if (e.metaKey || e.ctrlKey || e.altKey) return
+          keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = true
+          if (e.key.startsWith('Arrow')) e.preventDefault()
+          if ((e.key === 'Enter' || e.key === ' ') && (state === 'menu' || state === 'over') && document.activeElement !== $('go')) { start(); e.preventDefault() }
+          if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') pause(state === 'play')
+        })
+        document.addEventListener('keyup', e => { keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false })
+        $('go').addEventListener('click', () => state === 'paused' ? pause(false) : start())
+        $('pauseBtn').addEventListener('click', () => pause(state === 'play'))
+        modeBtns.forEach(b => b.addEventListener('click', () => {
+          mode = b.dataset.mode; localStorage.setItem('pb.mode', mode); sync()
+          state = 'menu'; p1 = null; s1 = s2 = 0
+          $('oTitle').textContent = 'Paddle Ball'; $('go').textContent = 'Play'; $('overlay').classList.remove('hidden')
+        }))
+        function sync() {
+          modeBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)))
+          $('oMsg').textContent = mode === 'two' ? 'Bottom player is gold, top player is red. Each moves on their own half of the screen.' : "Slide your finger to move your paddle (the gold one at the bottom). Don't let the ball past you."
+        }
+        document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') pause(true) })
+        $('wins').textContent = wins
+        sync(); addEventListener('resize', size); size(); requestAnimationFrame(t => { last = t; loop(t) })
+      })()
+    </script>
+  </body>
+</html>
