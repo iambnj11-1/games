@@ -6,6 +6,7 @@ All of B's browser games, served at **https://games.bnjcs.xyz**. Each game lives
 | --- | --- | --- |
 | `concrete-kings/` | `/concretekings/` | Street-noir deckbuilder (React + Vite project) |
 | `south-cannon-kings/` | `/southcannonkings/` | Turn-based squad tactics on a grid (React + Vite project) |
+| `paperboy-3d/` | `/paperboy-3d/` | 3D kart-style bike race through the suburbs, deliver papers for boost (Three.js + Vite project) |
 | `lantern-guard/` | `/lantern-guard/` | Squad action with swords, bows and magic (`index.html` + `game.js`, no build) |
 | `snake/` | `/snake/` | Snake, one HTML file |
 | `memory/` | `/memory/` | Memory card matching, one HTML file |
