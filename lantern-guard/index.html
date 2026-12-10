@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0c10" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/concretekings/favicon.svg" />
+    <title>Lantern Guard · Games by B</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0b0c10; --panel: #15171d; --line: #2a2d36; --text: #ece9e2; --muted: #9a9890; --gold: #e2b54a; --good: #7bd389; --bad: #e2574a; --frost: #8fb8ff; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+      body {
+        background: radial-gradient(1200px 600px at 50% -10%, #1d1f27 0%, var(--bg) 60%) fixed;
+        color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex; flex-direction: column; align-items: center; height: 100dvh;
+        padding: max(10px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom));
+        user-select: none; -webkit-user-select: none;
+      }
+      header, .bar { width: 100%; max-width: 1100px; }
+      header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+      .back { color: var(--muted); text-decoration: none; font-size: .9rem; padding: 6px 0; white-space: nowrap; }
+      .back:hover, .back:focus-visible { color: var(--gold); }
+      h1 { font: 700 clamp(1.1rem, 5.5vw, 1.6rem)/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .03em; text-transform: uppercase; margin: 0; white-space: nowrap; display: flex; align-items: center; min-width: 0; }
+      .beta { display: inline-block; margin-left: 8px; padding: 4px 7px 3px; border: 1px solid var(--gold); border-radius: 999px; color: var(--gold); font: 700 .55rem/1 system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+      @media (max-width: 420px) { h1 { font-size: 1.05rem; } .beta { margin-left: 5px; padding: 3px 5px 2px; } header { gap: 6px; } .back { font-size: .82rem; } .stats { gap: 8px; font-size: .8rem; } }
+      .bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; }
+      .stats { display: flex; gap: 12px; font-variant-numeric: tabular-nums; font-size: .88rem; color: var(--muted); white-space: nowrap; }
+      .stats b { color: var(--text); }
+      .stats .ember b { color: var(--gold); }
+      .ghost { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 12px; font: 600 .82rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+      .ghost:hover, .ghost:focus-visible, .ghost[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); outline: none; }
+      .stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; max-width: 1100px; }
+      .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border: 2px solid var(--line); border-radius: 12px; touch-action: none; background: #101216; }
+      .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(11,12,16,.62); z-index: 5; border-radius: 12px; padding: 10px; }
+      .panel { background: rgba(21,23,29,.97); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; width: min(100%, 440px); max-height: 100%; overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,.45); text-align: center; }
+      .panel h2 { margin: 0 0 6px; font: 700 1.6rem/1.1 Impact, "Arial Narrow Bold", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+      .panel h3 { margin: 14px 0 6px; font: 700 .78rem/1 system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); text-align: left; }
+      .panel p { margin: 0 0 12px; color: var(--muted); font-size: .92rem; }
+      .btn { appearance: none; border: 0; background: var(--gold); color: #17130a; font: 700 1rem/1 system-ui, sans-serif; padding: 12px 22px; border-radius: 999px; cursor: pointer; }
+      .btn:focus-visible, .row:focus-visible, .ghost:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+      .btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
+      .sticky { position: sticky; bottom: -18px; margin: 12px -20px -18px; padding: 12px 0 14px; background: linear-gradient(rgba(21,23,29,0), rgba(21,23,29,.98) 30%); }
+      .hidden { display: none !important; }
+      .squad { display: flex; justify-content: center; gap: 14px; margin: 4px 0 12px; }
+      .squad div { font-size: .78rem; color: var(--muted); }
+      .squad i { display: block; width: 34px; height: 34px; margin: 0 auto 4px; border-radius: 50%; border: 3px solid; font: 700 .95rem/28px system-ui; font-style: normal; color: var(--text); }
+      .list { display: grid; gap: 6px; }
+      .row { appearance: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left; background: #1b1e25; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; color: var(--text); font: 500 .9rem/1.25 system-ui, sans-serif; cursor: pointer; }
+      .row small { display: block; color: var(--muted); font-size: .78rem; }
+      .row .cost { color: var(--gold); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+      .row.sel { border-color: var(--gold); background: #231f15; }
+      .row:disabled { opacity: .5; cursor: default; }
+      .row:not(:disabled):hover { border-color: var(--gold); }
+      .pips { color: var(--gold); letter-spacing: 2px; font-size: .7rem; }
+      .help { text-align: left; font-size: .85rem; color: var(--muted); margin: 0 0 12px; padding-left: 18px; }
+      .help li { margin: 2px 0; }
+      .help b { color: var(--text); }
+      .embers { color: var(--gold); font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="back" href="/">&larr; All games</a>
+      <h1>Lantern Guard <span class="beta">Beta</span></h1>
+      <button class="ghost" id="soundBtn" aria-pressed="true">Sound</button>
+    </header>
+    <div class="bar">
+      <div class="stats"><span id="where">Camp</span><span>Wave <b id="wave">-</b></span></div>
+      <div class="stats"><span class="ember">Embers <b id="embers">0</b></span><button class="ghost" id="pauseBtn">Pause</button></div>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="cv" aria-label="Lantern Guard battlefield"></canvas>
+
+      <div class="overlay" id="titleO">
+        <div class="panel">
+          <h2>Lantern Guard</h2>
+          <p>The lanterns of the Vale are going dark and shadow creatures are crawling out. Lead your squad of three and light them back up.</p>
+          <div class="squad">
+            <div><i style="border-color:#e2b54a">R</i>Rowan<br />Knight</div>
+            <div><i style="border-color:#7bd389">W</i>Wren<br />Ranger</div>
+            <div><i style="border-color:#8fb8ff">S</i>Sable<br />Mage</div>
+          </div>
+          <ul class="help">
+            <li><b>Move:</b> WASD or arrows, left stick, or drag on the left side</li>
+            <li><b>Attack:</b> automatic. Hold the mouse, right stick, or drag on the right side to aim</li>
+            <li><b>Special:</b> Space, A button, or the big button</li>
+            <li><b>Switch hero:</b> Q, Y button, or the small button</li>
+            <li>Stand next to a knocked-out friend to pick them up</li>
+          </ul>
+          <div class="btns"><button class="btn" id="startBtn">Play</button></div>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="campO">
+        <div class="panel">
+          <h2>Camp</h2>
+          <p>You have <span class="embers" id="campEmbers">0</span> embers. Spend them on upgrades, then pick a mission.</p>
+          <h3>Missions</h3>
+          <div class="list" id="missionList"></div>
+          <h3>Upgrades</h3>
+          <div class="list" id="upList"></div>
+          <div class="btns sticky"><button class="btn" id="goBtn">Start mission</button></div>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="pauseO">
+        <div class="panel">
+          <h2>Paused</h2>
+          <div class="btns" style="flex-direction:column;align-items:center">
+            <button class="btn" id="resumeBtn">Resume</button>
+            <button class="ghost" id="autoBtn" aria-pressed="true">Auto aim on</button>
+            <button class="ghost" id="quitBtn">Leave mission</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="endO">
+        <div class="panel">
+          <h2 id="endTitle">Mission complete</h2>
+          <p id="endMsg"></p>
+          <div class="btns"><button class="btn" id="endMain">Next mission</button><button class="ghost" id="endCamp">Back to camp</button></div>
+        </div>
+      </div>
+    </div>
+    <script src="game.js"></script>
+    <script src="/feedback.js" defer></script>
+  </body>
+</html>
