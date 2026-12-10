@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Controller check · Games by B</title>
+<style>
+  body { margin: 0; background: #0f0f12; color: #ecebe6; font: 15px/1.45 system-ui, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 18px; }
+  a { color: #f2c14e; }
+  h1 { font-size: 1.3rem; margin: 6px 0 4px; }
+  .status { font-size: 1.1rem; font-weight: 700; padding: 12px 14px; border-radius: 12px; background: #1b1b20; border: 1px solid #333; margin: 12px 0; }
+  .status.ok { border-color: #4caf50; color: #8ee08f; }
+  .pad { background: #1b1b20; border: 1px solid #333; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+  .pad code { color: #f2c14e; word-break: break-all; }
+  .grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .b { min-width: 40px; text-align: center; padding: 6px 4px; border-radius: 8px; background: #26262c; font: 600 .8rem/1 system-ui; }
+  .b.on { background: #f2c14e; color: #17130a; }
+  .ax { font: 600 .8rem/1.6 ui-monospace, monospace; }
+  ul { padding-left: 20px; color: #b8b6ae; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="/">← All games</a>
+  <h1>Controller check</h1>
+  <div class="status" id="status">No controller seen yet. Click this page once, then press any button on your controller.</div>
+  <div id="pads"></div>
+  <ul>
+    <li>Browsers only show a controller after you press one of its buttons while the page is open and focused.</li>
+    <li>Xbox controllers (wired or Bluetooth) work best. PlayStation and Switch Pro pads usually work in Chrome; if not, try a USB cable or Steam's controller setting.</li>
+    <li>If nothing shows up here, the browser cannot see the controller, so no game can either. Try another USB port, or check the pad in Windows "Set up USB game controllers".</li>
+  </ul>
+</main>
+<script>
+  const names = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'LS', 'RS', 'Up', 'Down', 'Left', 'Right', 'Home']
+  let seen = false
+  function draw() {
+    const list = [...(navigator.getGamepads?.() || [])].filter(p => p && p.connected)
+    const st = document.getElementById('status')
+    if (list.length) { seen = true; st.className = 'status ok'; st.textContent = `✓ ${list.length} controller${list.length > 1 ? 's' : ''} found. Press buttons to see them light up.` }
+    else if (seen) { st.className = 'status'; st.textContent = 'Controller disconnected. Press a button to reconnect.' }
+    const merged = window.Pad && window.Pad.read()
+    document.getElementById('pads').innerHTML = list.map(p => `
+      <div class="pad">
+        <div>Slot ${p.index}: <code>${p.id.replace(/</g, '&lt;')}</code></div>
+        <div>Layout: <b>${p.mapping === 'standard' ? 'standard (best)' : 'non-standard (games use a fallback layout)'}</b></div>
+        <div class="grid">${p.buttons.map((b, i) => `<span class="b ${b.pressed ? 'on' : ''}">${p.mapping === 'standard' ? (names[i] || i) : i}</span>`).join('')}</div>
+        <div class="ax">Sticks: ${p.axes.map((v, i) => `${i}:${v.toFixed(2)}`).join('  ')}</div>
+      </div>`).join('') + (merged ? `<div class="pad">What the games see: <div class="grid">${merged.buttons.slice(0, 17).map((b, i) => `<span class="b ${b.pressed ? 'on' : ''}">${names[i] || i}</span>`).join('')}</div></div>` : '')
+    requestAnimationFrame(draw)
+  }
+  addEventListener('gamepadconnected', e => console.log('connected', e.gamepad.id, e.gamepad.mapping))
+  draw()
+</script>
+<script src="/gamepad.js" data-ui="off" defer></script>
+<script src="/feedback.js" defer></script>
+</body>
+</html>

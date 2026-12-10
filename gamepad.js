@@ -12,7 +12,7 @@
 //   data-start="#pauseBtn"  Start button clicks the first visible match
 // Mark buttons in the page with:
 //   data-pad-back       B button clicks it (for example Resume or Back in a menu)
-//   data-pad-default    where the focus ring starts in that screen (else the first gold .btn)
+//   data-pad-default    where the focus ring starts in that screen (else .primary, else the first .btn)
 //
 // Buttons (standard layout, Xbox names): A = confirm, B = back, Start = pause,
 // d-pad or left stick = move. All connected controllers are read, not only the first.
@@ -31,26 +31,50 @@
 
   const style = document.createElement('style')
   style.textContent = '.pad-focus{outline:3px solid #f2c14e!important;outline-offset:3px!important;box-shadow:0 0 0 6px rgba(242,193,78,.25)!important}' +
-    '.pad-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#17130a;color:#f2c14e;border:1px solid #f2c14e;border-radius:999px;padding:8px 14px;font:600 .85rem/1 system-ui,sans-serif;pointer-events:none;transition:opacity .3s}'
+    '.pad-badge{position:fixed;left:8px;bottom:8px;z-index:99998;background:rgba(23,19,10,.85);color:#f2c14e;border:1px solid rgba(242,193,78,.5);border-radius:999px;padding:4px 9px;font:600 .72rem/1 system-ui,sans-serif;pointer-events:none}' +
+    '.pad-toast{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:99999;background:#17130a;color:#f2c14e;border:1px solid #f2c14e;border-radius:999px;padding:8px 14px;font:600 .85rem/1 system-ui,sans-serif;pointer-events:none;transition:opacity .3s}'
   document.head.appendChild(style)
 
   // ---------- reading the controllers ----------
   const pads = () => [...(navigator.getGamepads?.() || [])].filter(p => p && p.connected)
   // All connected controllers merged into one: a button is down if it is down on any pad,
   // each stick axis takes the strongest value.
+  // Non-"standard" pads (DirectInput/generic USB pads on Windows, some Bluetooth pads) report the
+  // d-pad as one "hat" axis instead of buttons 12-15. Find that axis (it rests above 1, e.g. 1.28 or
+  // 3.28) and turn it back into d-pad buttons so every game sees the same layout.
+  const hatAxis = {}
+  function hatDirs(v) {
+    if (v > 1.05 || v < -1.05) return null
+    const step = Math.round((v + 1) / (2 / 7)) // 0 up, 1 up-right, 2 right, 3 down-right, 4 down, 5 down-left, 6 left, 7 up-left
+    return { up: step === 0 || step === 1 || step === 7, right: step >= 1 && step <= 3, down: step >= 3 && step <= 5, left: step >= 5 && step <= 7 }
+  }
+  function normalize(p) {
+    const buttons = p.buttons.map(b => ({ pressed: b.pressed, value: b.value || (b.pressed ? 1 : 0) }))
+    while (buttons.length < 17) buttons.push({ pressed: false, value: 0 })
+    if (p.mapping !== 'standard') {
+      for (let i = 4; i < p.axes.length; i++) if (Math.abs(p.axes[i]) > 1.05) hatAxis[p.index] = i
+      if (hatAxis[p.index] == null && p.axes.length >= 10) hatAxis[p.index] = 9 // Chrome on Windows puts the hat on axis 9
+      const h = hatAxis[p.index] != null && hatDirs(p.axes[hatAxis[p.index]])
+      if (h) [['up', 12], ['down', 13], ['left', 14], ['right', 15]].forEach(([k, i]) => { if (h[k]) buttons[i] = { pressed: true, value: 1 } })
+    }
+    return { buttons, axes: p.axes.slice(0, 4) }
+  }
+  // All connected controllers merged into one: a button is down if it is down on any pad,
+  // each stick axis takes the strongest value.
   function read() {
     const list = pads()
     if (!list.length) return null
     const buttons = [], axes = []
-    for (const p of list) {
+    for (const raw of list) {
+      const p = normalize(raw)
       p.buttons.forEach((b, i) => {
         const cur = buttons[i] || (buttons[i] = { pressed: false, value: 0 })
         cur.pressed = cur.pressed || b.pressed
-        cur.value = Math.max(cur.value, b.value || (b.pressed ? 1 : 0))
+        cur.value = Math.max(cur.value, b.value)
       })
       p.axes.forEach((v, i) => { if (Math.abs(v) > Math.abs(axes[i] || 0)) axes[i] = v })
     }
-    return { buttons, axes, count: list.length }
+    return { buttons, axes, count: list.length, ids: list.map(p => `${p.id} (${p.mapping || 'no mapping'})`) }
   }
   // the 8 named directions/buttons the helper cares about, as booleans
   function named(s) {
@@ -107,7 +131,7 @@
   }
   function pickDefault(list) {
     return list.find(el => el.matches('[data-pad-default]')) || list.find(el => el.matches('[autofocus]')) ||
-      list.find(el => el.matches('.btn') && !el.matches('a.back')) || list.find(el => !el.matches('a.back')) || list[0]
+      list.find(el => el.matches('.btn.primary,.btn-primary,.primary')) || list.find(el => el.matches('.btn:not(.ghost)') && !el.matches('a.back')) || list.find(el => el.matches('.btn') && !el.matches('a.back')) || list.find(el => !el.matches('a.back')) || list[0]
   }
   function ensureFocus(list) {
     if (current && list.includes(current)) return false
@@ -177,8 +201,14 @@
     setTimeout(() => { t.style.opacity = '0' }, 1800)
     setTimeout(() => t.remove(), 2200)
   }
+  let badge = null
+  function showBadge(on) {
+    if (on && !badge) { badge = document.createElement('div'); badge.className = 'pad-badge'; badge.textContent = '🎮 Controller on'; badge.title = (read()?.ids || []).join(', '); document.body.appendChild(badge) }
+    if (!on && badge) { badge.remove(); badge = null }
+  }
   function tick(now) {
     const s = read()
+    if (!!s !== !!badge) showBadge(!!s)
     const n = named(s)
     if (s && !toastShown && Object.values(n).some(Boolean)) { toastShown = true; toast('🎮 Controller ready') }
     const edge = k => n[k] && !prev[k]
