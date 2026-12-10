@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0c10" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/concretekings/favicon.svg" />
+    <title>Coin Chase · Games by B</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0b0c10; --panel: #15171d; --line: #2a2d36; --text: #ece9e2; --muted: #9a9890; --gold: #e2b54a; --good: #7bd389; --bad: #e2574a; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+      body {
+        background: radial-gradient(1200px 600px at 50% -10%, #1d1f27 0%, var(--bg) 60%) fixed;
+        color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex; flex-direction: column; align-items: center; height: 100dvh;
+        padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+        user-select: none; -webkit-user-select: none;
+      }
+      header { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .back { color: var(--muted); text-decoration: none; font-size: .9rem; padding: 6px 0; white-space: nowrap; }
+      .back:hover, .back:focus-visible { color: var(--gold); }
+      h1 { font: 700 clamp(1.1rem, 5.5vw, 1.6rem)/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .03em; text-transform: uppercase; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .bar { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+      .stats { display: flex; gap: 14px; font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); }
+      .stats b { color: var(--text); }
+      .seg { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+      .seg button { appearance: none; border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; }
+      .seg button[aria-pressed="true"] { background: var(--gold); color: #17130a; }
+      .seg button:focus-visible { outline: 2px solid var(--text); }
+      .ghost { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 14px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+      .ghost:hover, .ghost:focus-visible, .ghost[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); outline: none; }
+      .stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; display: grid; place-items: center; }
+      .overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgba(11,12,16,.55); z-index: 5; }
+      .panel { background: rgba(21,23,29,.96); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; max-width: 300px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+      .panel h2 { margin: 0 0 6px; font: 700 1.6rem/1.1 Impact, "Arial Narrow Bold", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+      .panel p { margin: 0 0 14px; color: var(--muted); font-size: .92rem; }
+      .btn { appearance: none; border: 0; background: var(--gold); color: #17130a; font: 700 1rem/1 system-ui, sans-serif; padding: 12px 22px; border-radius: 999px; cursor: pointer; }
+      .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+      .hidden { display: none !important; }
+      .status { min-height: 1.4em; color: var(--muted); font-size: .95rem; text-align: center; margin: 8px 0 0; }
+      .stage canvas { display: block; background: #0c0d12; border: 2px solid var(--line); border-radius: 12px; touch-action: none; }
+      .stage { touch-action: none; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="back" href="/">&larr; Games</a>
+      <h1>Coin Chase</h1>
+      <button class="ghost" id="pauseBtn">Pause</button>
+    </header>
+    <div class="bar">
+      <div class="stats"><span>Score <b id="score">0</b></span><span>Level <b id="level">1</b></span><span>Lives <b id="lives">3</b></span></div>
+      <div class="stats"><span>Best <b id="best">0</b></span></div>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="cv" aria-label="Maze"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="panel"><h2 id="oTitle">Coin Chase</h2><p id="oMsg">Grab every coin in the maze and stay away from the patrol bots. Grab a power cell and, for a few seconds, the bots run from you.</p><button class="btn" id="go">Play</button></div>
+      </div>
+    </div>
+    <p class="status" id="status">Swipe to turn. Keys: arrows or WASD, P pause</p>
+    <script>
+      (() => {
+        const $ = id => document.getElementById(id)
+        const cv = $('cv'), c = cv.getContext('2d'), stage = $('stage')
+        const MAP = [
+          '###################',
+          '#........#........#',
+          '#o##.###.#.###.##o#',
+          '#.................#',
+          '#.##.#.#####.#.##.#',
+          '#....#...#...#....#',
+          '####.### # ###.####',
+          '   #.#       #.#   ',
+          '####.# ##-## #.####',
+          '    .  #   #  .    ',
+          '####.# ##### #.####',
+          '   #.#       #.#   ',
+          '####.# ##### #.####',
+          '#........#........#',
+          '#.##.###.#.###.##.#',
+          '#o.#.....P.....#.o#',
+          '##.#.#.#####.#.#.##',
+          '#....#...#...#....#',
+          '#.######.#.######.#',
+          '#.................#',
+          '###################'
+        ]
+        const COLS = 19, ROWS = 21, T = 16, CW = COLS * T, CH = ROWS * T
+        const DIRS = [[0, -1], [-1, 0], [0, 1], [1, 0]] // up, left, down, right (tie-break order)
+        const DOOR = { x: 9, y: 8 }, EXIT = { x: 9, y: 7 }, HOME = { x: 9, y: 9 }
+        const BOTS = [
+          { name: 'Red', color: '#e2574a', start: { x: 9, y: 7 }, corner: { x: 17, y: -2 }, release: 0 },
+          { name: 'Violet', color: '#b07be8', start: { x: 9, y: 9 }, corner: { x: 1, y: -2 }, release: 2.5 },
+          { name: 'Teal', color: '#4fc3d9', start: { x: 8, y: 9 }, corner: { x: 18, y: 22 }, release: 6 },
+          { name: 'Orange', color: '#e0883f', start: { x: 10, y: 9 }, corner: { x: 0, y: 22 }, release: 10 }
+        ]
+        const MODES = [7, 20, 7, 20, 5, 20, 5, Infinity] // scatter, chase, scatter, ...
+        let scale = 1, dpr = 1, grid, coinsLeft, coinsTotal, player, bots, score, level, lives
+        let state = 'menu', last = 0, modeIdx, modeT, fright, eatChain, deathT, readyT, clock, gem, flashes
+        let best = Number(localStorage.getItem('cc.best.v1') || 0)
+        $('best').textContent = best
+
+        const cell = (x, y) => { if (y < 0 || y >= ROWS) return '#'; x = ((x % COLS) + COLS) % COLS; return grid[y][x] }
+        const openFor = (e, x, y) => { const ch = cell(x, y); if (ch === '#') return false; if (ch === '-') return !!e.door; return true }
+
+        function buildGrid() {
+          grid = MAP.map(r => r.split('')); coinsLeft = 0
+          for (const r of grid) for (const ch of r) if (ch === '.' || ch === 'o') coinsLeft++
+          coinsTotal = coinsLeft
+        }
+        function speeds() {
+          const k = Math.min(1.25, 1 + (level - 1) * 0.05)
+          return { player: 7.2 * Math.min(1.12, 1 + (level - 1) * 0.03), bot: 6.6 * k, fright: 4, eyes: 14, house: 3.5, tunnel: 3.6 }
+        }
+        function resetActors() {
+          player = { x: 9, y: 15, dx: -1, dy: 0, want: null, face: [-1, 0], mouth: 0 }
+          bots = BOTS.map((b, i) => ({ i, ...b, x: b.start.x, y: b.start.y, dx: i === 0 ? -1 : 0, dy: 0, mode: i === 0 ? 'out' : 'house', wait: Math.max(0, b.release - (level - 1) * 0.8), door: false, fr: false }))
+          modeIdx = 0; modeT = MODES[0]; fright = 0; eatChain = 0; readyT = 1.6; gem = null
+        }
+        function startLevel() { gemGiven = false; buildGrid(); resetActors(); hud() }
+        function start() {
+          score = 0; level = 1; lives = 3; clock = 0; flashes = []; startLevel(); state = 'play'
+          $('overlay').classList.add('hidden'); $('pauseBtn').textContent = 'Pause'; last = performance.now()
+        }
+        function hud() { $('score').textContent = score; $('level').textContent = level; $('lives').textContent = lives }
+        function show(t, m, b) { $('oTitle').textContent = t; $('oMsg').textContent = m; $('go').textContent = b; $('overlay').classList.remove('hidden'); $('go').focus() }
+        function pause(p) {
+          if (state !== 'play' && state !== 'paused') return
+          state = p ? 'paused' : 'play'; $('pauseBtn').textContent = p ? 'Resume' : 'Pause'
+          if (p) show('Paused', 'Score ' + score, 'Resume'); else { $('overlay').classList.add('hidden'); last = performance.now() }
+        }
+        function gameOver() {
+          state = 'over'
+          const nb = score > best; if (nb) { best = score; localStorage.setItem('cc.best.v1', best); $('best').textContent = best }
+          show('Caught!', 'Score ' + score + ', level ' + level + '.' + (nb ? ' New best!' : ''), 'Play again')
+        }
+        function addScore(n, x, y) { score += n; hud(); if (x != null) flashes.push({ x, y, t: 0.9, text: String(n) }) }
+
+        // Move an actor along the grid. At each tile centre, turn() picks the next direction.
+        function advance(e, dist, turn) {
+          let guard = 40
+          while (dist > 1e-9 && guard--) {
+            const rx = Math.round(e.x), ry = Math.round(e.y)
+            if (Math.abs(e.x - rx) < 1e-6 && Math.abs(e.y - ry) < 1e-6) {
+              e.x = rx; e.y = ry
+              if (e.x < 0) e.x += COLS; else if (e.x >= COLS) e.x -= COLS
+              turn(e)
+              if (!e.dx && !e.dy) return
+              if (!openFor(e, e.x + e.dx, e.y + e.dy)) { e.dx = 0; e.dy = 0; return }
+            }
+            const tx = e.dx > 0 ? Math.floor(e.x + 1e-6) + 1 : e.dx < 0 ? Math.ceil(e.x - 1e-6) - 1 : e.x
+            const ty = e.dy > 0 ? Math.floor(e.y + 1e-6) + 1 : e.dy < 0 ? Math.ceil(e.y - 1e-6) - 1 : e.y
+            const d = Math.abs(tx - e.x) + Math.abs(ty - e.y)
+            if (d > dist) { e.x += e.dx * dist; e.y += e.dy * dist; return }
+            e.x = tx; e.y = ty; dist -= d
+            if (e === player) eat()
+          }
+        }
+        function playerTurn(e) {
+          if (e.want) {
+            const [wx, wy] = e.want
+            if (openFor(e, e.x + wx, e.y + wy)) { e.dx = wx; e.dy = wy; e.face = [wx, wy] }
+          }
+          if ((e.dx || e.dy) && !openFor(e, e.x + e.dx, e.y + e.dy)) { e.dx = 0; e.dy = 0 }
+        }
+        function botTarget(b) {
+          if (b.mode === 'eyes') return EXIT
+          if (b.mode === 'leave') return EXIT
+          const scatter = modeIdx % 2 === 0
+          if (scatter) return b.corner
+          const p = { x: Math.round(player.x), y: Math.round(player.y) }, f = player.face
+          if (b.i === 0) return p
+          if (b.i === 1) return { x: p.x + f[0] * 4, y: p.y + f[1] * 4 }
+          if (b.i === 2) { const r = bots[0], ax = p.x + f[0] * 2, ay = p.y + f[1] * 2; return { x: ax * 2 - Math.round(r.x), y: ay * 2 - Math.round(r.y) } }
+          const dd = (b.x - p.x) ** 2 + (b.y - p.y) ** 2
+          return dd > 64 ? p : b.corner
+        }
+        function botTurn(b) {
+          if (b.mode === 'eyes' && b.x === EXIT.x && b.y === EXIT.y) { b.mode = 'enter'; b.door = true; b.dx = 0; b.dy = 1; return }
+          if (b.mode === 'enter') {
+            if (b.x === HOME.x && b.y === HOME.y) { b.mode = 'leave'; b.dx = 0; b.dy = -1; b.fr = false; return }
+            b.dx = 0; b.dy = 1; return
+          }
+          if (b.mode === 'leave') {
+            if (b.x === EXIT.x && b.y === EXIT.y) { b.mode = 'out'; b.door = false }
+            else { b.door = true; if (b.x !== HOME.x) { b.dx = Math.sign(HOME.x - b.x); b.dy = 0 } else { b.dx = 0; b.dy = -1 } return }
+          }
+          const opts = DIRS.filter(([dx, dy]) => !(dx === -b.dx && dy === -b.dy && (b.dx || b.dy)) && openFor(b, b.x + dx, b.y + dy))
+          const pool = opts.length ? opts : DIRS.filter(([dx, dy]) => openFor(b, b.x + dx, b.y + dy))
+          if (!pool.length) { b.dx = 0; b.dy = 0; return }
+          let pick
+          if (b.fr && b.mode === 'out') pick = pool[Math.floor(Math.random() * pool.length)]
+          else {
+            const t = botTarget(b); let bd = Infinity
+            for (const d of pool) { const v = (b.x + d[0] - t.x) ** 2 + (b.y + d[1] - t.y) ** 2; if (v < bd) { bd = v; pick = d } }
+          }
+          b.dx = pick[0]; b.dy = pick[1]
+        }
+        function eat() {
+          const x = ((Math.round(player.x) % COLS) + COLS) % COLS, y = Math.round(player.y), ch = grid[y] && grid[y][x]
+          if (ch === '.') { grid[y][x] = ' '; coinsLeft--; addScore(10); player.mouth = 0.15 }
+          else if (ch === 'o') {
+            grid[y][x] = ' '; coinsLeft--; addScore(50)
+            fright = Math.max(2, 7 - level); eatChain = 0
+            for (const b of bots) if (b.mode === 'out') { b.fr = true; b.dx = -b.dx; b.dy = -b.dy } else if (b.mode === 'house' || b.mode === 'leave') b.fr = true
+          }
+          if (gem && Math.round(player.x) === gem.x && Math.round(player.y) === gem.y) { addScore(gem.pts, gem.x, gem.y); gem = null }
+          if (coinsTotal - coinsLeft === 70 && !gem && !gemGiven) { gemGiven = true; gem = { x: 9, y: 11, t: 9, pts: 100 * level } }
+          if (coinsLeft === 0) { state = 'clear'; deathT = 1.6 }
+        }
+        let gemGiven = false
+
+        function update(dt) {
+          clock += dt
+          for (const f of flashes) f.t -= dt
+          flashes = flashes.filter(f => f.t > 0)
+          if (readyT > 0) { readyT -= dt; return }
+          const sp = speeds()
+          if (fright > 0) { fright -= dt; if (fright <= 0) for (const b of bots) b.fr = false }
+          else { modeT -= dt; if (modeT <= 0) { modeIdx++; modeT = MODES[Math.min(modeIdx, MODES.length - 1)]; for (const b of bots) if (b.mode === 'out') { b.dx = -b.dx; b.dy = -b.dy } } }
+          if (gem) { gem.t -= dt; if (gem.t <= 0) gem = null }
+          if (player.mouth > 0) player.mouth -= dt
+          advance(player, sp.player * dt, playerTurn)
+          if (state !== 'play') return
+          for (const b of bots) {
+            if (b.mode === 'house') { b.wait -= dt; if (b.wait <= 0) { b.mode = 'leave'; b.door = true } else continue }
+            const inTunnel = Math.round(b.y) === 9 && (b.x < 4 || b.x > 14)
+            const s = b.mode === 'eyes' ? sp.eyes : b.mode === 'leave' || b.mode === 'enter' ? sp.house : inTunnel ? sp.tunnel : b.fr ? sp.fright : sp.bot
+            advance(b, s * dt, botTurn)
+          }
+          for (const b of bots) {
+            if (b.mode === 'eyes' || b.mode === 'enter') continue
+            let dx = Math.abs(b.x - player.x); dx = Math.min(dx, COLS - dx)
+            if (dx + Math.abs(b.y - player.y) < 0.7) {
+              if (b.fr) { b.fr = false; b.mode = 'eyes'; eatChain++; addScore(100 * 2 ** eatChain, b.x, b.y) }
+              else if (b.mode === 'out' || b.mode === 'leave') { lives--; hud(); state = 'dying'; deathT = 1.4; return }
+            }
+          }
+        }
+        function tick(dt) {
+          if (state === 'play') update(dt)
+          else if (state === 'dying' || state === 'clear') {
+            deathT -= dt
+            if (deathT <= 0) {
+              if (state === 'clear') { level++; gemGiven = false; startLevel(); state = 'play' }
+              else if (lives <= 0) gameOver()
+              else { resetActors(); state = 'play' }
+            }
+          }
+        }
+
+        // Drawing
+        function rr(x, y, w, h, r) { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h) }
+        function drawMaze() {
+          c.fillStyle = '#0c0d12'; c.fillRect(0, 0, CW, CH)
+          c.strokeStyle = '#3f6fd8'; c.lineWidth = 2; c.lineCap = 'round'
+          for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+            if (grid[y][x] !== '#') continue
+            const cx = x * T + T / 2, cy = y * T + T / 2
+            const w = (a, b) => cell(a, b) === '#' && a >= 0 && a < COLS
+            c.fillStyle = '#141c33'; c.fillRect(x * T, y * T, T, T)
+            c.beginPath()
+            if (w(x + 1, y)) { c.moveTo(cx, cy); c.lineTo(cx + T / 2, cy) }
+            if (w(x - 1, y)) { c.moveTo(cx, cy); c.lineTo(cx - T / 2, cy) }
+            if (w(x, y + 1)) { c.moveTo(cx, cy); c.lineTo(cx, cy + T / 2) }
+            if (w(x, y - 1)) { c.moveTo(cx, cy); c.lineTo(cx, cy - T / 2) }
+            c.stroke()
+          }
+          // door
+          c.fillStyle = '#e2b54a'; c.fillRect(DOOR.x * T + 1, DOOR.y * T + T / 2 - 1.5, T - 2, 3)
+          for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+            const ch = grid[y][x], cx = x * T + T / 2, cy = y * T + T / 2
+            if (ch === '.') { c.fillStyle = '#e2b54a'; c.beginPath(); c.arc(cx, cy, 2.2, 0, 7); c.fill() }
+            else if (ch === 'o') {
+              const pulse = 0.6 + 0.4 * Math.sin(clock * 6)
+              c.fillStyle = `rgba(123,211,137,${pulse})`; rr(cx - 4, cy - 6, 8, 12, 2); c.fill()
+              c.fillStyle = '#0c0d12'; c.fillRect(cx - 2, cy - 3, 4, 2); c.fillStyle = '#7bd389'; c.fillRect(cx - 2, cy - 8, 4, 2)
+            }
+          }
+          if (gem) {
+            const cx = gem.x * T + T / 2, cy = gem.y * T + T / 2
+            c.fillStyle = '#4fc3d9'; c.beginPath(); c.moveTo(cx, cy - 6); c.lineTo(cx + 6, cy - 1); c.lineTo(cx, cy + 6); c.lineTo(cx - 6, cy - 1); c.closePath(); c.fill()
+            c.fillStyle = 'rgba(255,255,255,.6)'; c.fillRect(cx - 2, cy - 3, 3, 2)
+          }
+        }
+        function drawPlayer() {
+          const px = player.x * T + T / 2, py = player.y * T + T / 2
+          let sc = 1
+          if (state === 'dying') sc = Math.max(0, deathT / 1.4)
+          c.save(); c.translate(px, py); c.scale(sc, sc)
+          const bob = (player.dx || player.dy) ? Math.sin(clock * 18) * 0.8 : 0
+          // body: little gold runner with a cap
+          c.fillStyle = '#e2b54a'; rr(-6.5, -6 + bob, 13, 13, 4); c.fill()
+          c.fillStyle = '#b88a2a'; rr(-7, -8 + bob, 14, 4, 2); c.fill()
+          const [fx, fy] = player.face
+          c.fillStyle = '#17130a'
+          c.beginPath(); c.arc(-2.4 + fx * 2, -0.5 + fy * 2 + bob, 1.6, 0, 7); c.arc(2.4 + fx * 2, -0.5 + fy * 2 + bob, 1.6, 0, 7); c.fill()
+          if (player.mouth > 0) { c.fillRect(-2 + fx * 2, 3 + fy + bob, 4, 1.6) }
+          c.restore()
+        }
+        function drawBot(b) {
+          const bx = b.x * T + T / 2, by = b.y * T + T / 2
+          const scared = b.fr && b.mode !== 'eyes' && b.mode !== 'enter'
+          const blink = scared && fright < 1.6 && Math.floor(clock * 6) % 2 === 0
+          c.save(); c.translate(bx, by)
+          if (b.mode !== 'eyes' && b.mode !== 'enter') {
+            const col = scared ? (blink ? '#ece9e2' : '#3b4a7a') : b.color
+            c.strokeStyle = col; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, -6); c.lineTo(0, -9); c.stroke()
+            c.fillStyle = col; c.beginPath(); c.arc(0, -9.5, 1.6, 0, 7); c.fill()
+            rr(-7, -6, 14, 11, 3); c.fill()
+            c.fillStyle = '#0c0d12'; c.fillRect(-6, 5, 4, 2.5); c.fillRect(2, 5, 4, 2.5)
+            if (scared) { c.strokeStyle = blink ? '#3b4a7a' : '#ece9e2'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-4.5, 2.5); for (let i = 0; i < 4; i++) c.lineTo(-3 + i * 2.5, i % 2 ? 2.5 : 1); c.stroke() }
+          }
+          // visor
+          c.fillStyle = scared ? (blink ? '#3b4a7a' : '#ece9e2') : '#0c0d12'; rr(-5, -4, 10, 4.5, 2); c.fill()
+          if (!scared) { c.fillStyle = '#ece9e2'; c.beginPath(); c.arc(-2 + b.dx * 1.5, -1.8 + b.dy * 1, 1.2, 0, 7); c.arc(2 + b.dx * 1.5, -1.8 + b.dy * 1, 1.2, 0, 7); c.fill() }
+          c.restore()
+        }
+        function draw() {
+          c.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0)
+          if (!grid) { c.fillStyle = '#0c0d12'; c.fillRect(0, 0, CW, CH); return }
+          drawMaze()
+          if (state !== 'clear' || Math.floor(clock * 4) % 2) for (const b of bots) if (state !== 'dying' || deathT > 1.1) drawBot(b)
+          drawPlayer()
+          c.font = '700 9px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'
+          for (const f of flashes) { c.fillStyle = `rgba(79,195,217,${Math.min(1, f.t * 2)})`; c.fillText(f.text, f.x * T + T / 2, f.y * T + T / 2 - (0.9 - f.t) * 8) }
+          if (state === 'play' && readyT > 0) { c.fillStyle = '#e2b54a'; c.font = '700 13px system-ui, sans-serif'; c.fillText('READY', CW / 2, 11 * T + T / 2) }
+          if (state === 'clear') { c.fillStyle = '#7bd389'; c.font = '700 13px system-ui, sans-serif'; c.fillText('LEVEL CLEAR', CW / 2, 11 * T + T / 2) }
+        }
+        function size() {
+          const st = stage.getBoundingClientRect()
+          scale = Math.max(0.5, Math.min((st.width - 8) / CW, (st.height - 8) / CH, 2)); dpr = devicePixelRatio || 1
+          cv.width = CW * scale * dpr; cv.height = CH * scale * dpr; cv.style.width = CW * scale + 'px'; cv.style.height = CH * scale + 'px'
+        }
+        function loop(t) {
+          let dt = Math.min(50, t - last) / 1000; last = t
+          if (dt > 0) { while (dt > 0) { const s = Math.min(dt, 1 / 120); tick(s); dt -= s } }
+          draw(); requestAnimationFrame(loop)
+        }
+        function setDir(dx, dy) {
+          if (!player || state !== 'play') return
+          player.want = [dx, dy]
+          // Reversing works straight away, even between tiles.
+          if (dx === -player.dx && dy === -player.dy && (dx || dy)) { player.dx = dx; player.dy = dy; player.face = [dx, dy] }
+          else if (!player.dx && !player.dy) { const rx = Math.round(player.x), ry = Math.round(player.y); if (openFor(player, rx + dx, ry + dy)) { player.dx = dx; player.dy = dy; player.face = [dx, dy] } }
+        }
+        let sw = null
+        stage.addEventListener('pointerdown', e => { if (e.target.closest('.overlay')) return; sw = { x: e.clientX, y: e.clientY } })
+        stage.addEventListener('pointermove', e => {
+          if (!sw) return
+          const dx = e.clientX - sw.x, dy = e.clientY - sw.y
+          if (Math.max(Math.abs(dx), Math.abs(dy)) < 16) return
+          if (Math.abs(dx) > Math.abs(dy)) setDir(Math.sign(dx), 0); else setDir(0, Math.sign(dy))
+          sw = { x: e.clientX, y: e.clientY }
+        })
+        addEventListener('pointerup', () => { sw = null }); addEventListener('pointercancel', () => { sw = null })
+        document.addEventListener('keydown', e => {
+          const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
+          const m = { ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1], ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0] }[k]
+          if (m) { e.preventDefault(); setDir(...m) }
+          else if (k === 'p' || k === 'Escape') pause(state === 'play')
+        })
+        $('go').addEventListener('click', () => state === 'paused' ? pause(false) : start())
+        $('pauseBtn').addEventListener('click', () => pause(state === 'play'))
+        document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') pause(true) })
+        window.__cc = { get state() { return state }, get player() { return player }, get bots() { return bots }, get coins() { return coinsLeft }, get grid() { return grid }, setDir, cell, get level() { return level }, get lives() { return lives }, get score() { return score } }
+        addEventListener('resize', size); size(); requestAnimationFrame(t => { last = t; loop(t) })
+      })()
+    </script>
+    <script src="/feedback.js" defer></script>
+  </body>
+</html>
