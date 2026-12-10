@@ -9,6 +9,8 @@
 //   data-keys="up:ArrowUp,down:ArrowDown,left:ArrowLeft,right:ArrowRight,a:Space,b:Escape,start:KeyP"
 //                       while the focus ring is not in use, controller presses are sent to the
 //                       game as these keyboard keys, so games with keyboard controls work as is
+//                       d-pad/stick keys repeat while held, like a held keyboard key
+//                       (data-repeat-ms="110" sets the speed, data-repeat-ms="0" turns it off)
 //   data-start="#pauseBtn"  Start button clicks the first visible match
 // Mark buttons in the page with:
 //   data-pad-back       B button clicks it (for example Resume or Back in a menu)
@@ -180,11 +182,11 @@
 
   // ---------- keyboard bridge for games with keyboard controls ----------
   const sentDown = new Set()
-  function sendKey(code, down) {
+  function sendKey(code, down, repeat = false) {
     const key = { Space: ' ', Enter: 'Enter', Escape: 'Escape', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight' }[code] ||
       (code.startsWith('Key') ? code.slice(3).toLowerCase() : code.startsWith('Digit') ? code.slice(5) : code)
     const keyCode = { Space: 32, Enter: 13, Escape: 27, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 }[code] || key.toUpperCase().charCodeAt(0)
-    const ev = new KeyboardEvent(down ? 'keydown' : 'keyup', { key, code, keyCode, which: keyCode, bubbles: true, cancelable: true })
+    const ev = new KeyboardEvent(down ? 'keydown' : 'keyup', { key, code, keyCode, which: keyCode, repeat, bubbles: true, cancelable: true })
     const target = document.activeElement && document.activeElement !== document.body ? document.activeElement : document
     target.dispatchEvent(ev)
     down ? sentDown.add(code) : sentDown.delete(code)
@@ -192,7 +194,9 @@
   function releaseKeys() { for (const c of [...sentDown]) sendKey(c, false) }
 
   // ---------- loop ----------
-  let prev = {}, checkAt = 0, repeatAt = {}, toastShown = false, wasUi = false
+  const held = new Set()
+  let prev = {}, checkAt = 0, repeatAt = {}, keyRepeatAt = {}, toastShown = false, wasUi = false
+  const repeatMs = opt('repeatMs') != null ? +opt('repeatMs') : 110
   const NAV = ['up', 'down', 'left', 'right']
   function toast(text) {
     const t = document.createElement('div')
@@ -213,7 +217,14 @@
     if (s && !toastShown && Object.values(n).some(Boolean)) { toastShown = true; toast('🎮 Controller ready') }
     const edge = k => n[k] && !prev[k]
     const ui = !!s && uiActive()
-    if (ui !== wasUi) { if (ui) releaseKeys(); else setFocus(null); wasUi = ui }
+    if (ui !== wasUi) {
+      if (ui) releaseKeys()
+      else {
+        const f = current; setFocus(null); if (f && document.activeElement === f) f.blur() // so Space/Enter don't press a hidden menu button
+        for (const k in n) if (n[k]) held.add(k) // the A that started the game must not also jump/fire
+      }
+      wasUi = ui
+    }
     if (ui) {
       // show the ring on the main button as soon as a menu opens, so A clearly does something
       if (now >= checkAt) { checkAt = now + 250; const list = items(); if (list.length) ensureFocus(list) }
@@ -226,11 +237,14 @@
       if (edge('start')) clickFirst(opt('start'))
     } else if (s) {
       if (edge('start')) clickFirst(opt('start'))
+      for (const k of [...held]) if (!n[k]) held.delete(k)
       for (const [btn, code] of Object.entries(keyMap)) {
-        if (n[btn] && !sentDown.has(code)) sendKey(code, true)
+        if (held.has(btn)) continue
+        if (n[btn] && !sentDown.has(code)) { sendKey(code, true); keyRepeatAt[btn] = now + 260 }
+        else if (n[btn] && NAV.includes(btn) && repeatMs > 0 && now >= keyRepeatAt[btn]) { sendKey(code, true, true); keyRepeatAt[btn] = now + repeatMs }
         else if (!n[btn] && sentDown.has(code)) {
           // another button may still hold the same key
-          if (!Object.entries(keyMap).some(([b2, c2]) => c2 === code && n[b2])) sendKey(code, false)
+          if (!Object.entries(keyMap).some(([b2, c2]) => c2 === code && n[b2] && !held.has(b2))) sendKey(code, false)
         }
       }
     } else if (sentDown.size) releaseKeys()

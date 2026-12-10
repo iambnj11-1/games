@@ -44,7 +44,7 @@
       h1 { font-size: clamp(1rem, 4.8vw, 1.6rem); }
       .hole { position: relative; width: var(--h); height: var(--h); overflow: hidden; background: none; cursor: pointer; border: 0; padding: 0; outline: none; border-radius: 12px; -webkit-touch-callout: none; }
       .hole::before { content: ""; position: absolute; left: 6%; right: 6%; bottom: 8%; height: 30%; border-radius: 50%; background: radial-gradient(ellipse at 50% 45%, #050507 0 52%, #24190f 56%, #3b2a1a 72%); }
-      .hole:focus-visible { box-shadow: inset 0 0 0 3px var(--gold); }
+      .hole:focus-visible, .hole.aim { box-shadow: inset 0 0 0 3px var(--gold); }
       .mole { position: absolute; left: 18%; width: 64%; height: 72%; bottom: 20%; transform: translateY(135%); transition: transform .12s ease-out; pointer-events: none; }
       .hole.up .mole { transform: translateY(4%); }
       .hole.hit .mole { transform: translateY(30%) scaleY(.8); transition: transform .08s; }
@@ -89,6 +89,17 @@
           h.addEventListener('pointerdown', e => { e.preventDefault(); whack(i) })
           field.appendChild(h); holes.push({ el: h, kind: null, timer: 0 })
         }
+        // Controller: point the d-pad or stick at a hole (nothing = middle), press A, B, X or Y to whack it
+        let padPrevHit = false
+        ;(function padLoop() {
+          const P = window.Pad, n = P ? P.named(P.read()) : {}
+          const i = (n.up ? 0 : n.down ? 6 : 3) + (n.left ? 0 : n.right ? 2 : 1)
+          holes.forEach((h, j) => h.el.classList.toggle('aim', !!(P && P.connected() && state === 'play') && j === i))
+          const hit = !!(n.a || n.b || n.x || n.y)
+          if (hit && !padPrevHit && state === 'play') whack(i)
+          padPrevHit = hit
+          requestAnimationFrame(padLoop)
+        })()
         function start() {
           score = 0; timeLeft = 30000; state = 'play'
           holes.forEach(h => { h.kind = null; h.el.className = 'hole'; clearTimeout(h.timer) })
@@ -158,5 +169,6 @@
       })()
     </script>
     <script src="/feedback.js" defer></script>
+    <script src="/gamepad.js" data-ui="overlay" defer></script>
   </body>
 </html>
