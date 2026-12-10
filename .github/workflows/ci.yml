@@ -13,7 +13,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: concrete-kings/package-lock.json
+          cache-dependency-path: |
+            concrete-kings/package-lock.json
+            south-cannon-kings/package-lock.json
       - run: npm ci --prefix concrete-kings
+      - run: npm ci --prefix south-cannon-kings
       - run: npm test
       - run: npm run build
