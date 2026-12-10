@@ -27,7 +27,8 @@ export function TitleScreen({ profile, savedRun, onContinue, onAbandon, onNew, o
   const hasSave = !!savedRun
   const [confirmAbandon, setConfirmAbandon] = useState(false)
   return (
-    <section className="flex flex-1 flex-col items-center justify-center px-4 py-8 text-center short:py-4">
+    <section className="relative flex flex-1 flex-col items-center justify-center px-4 py-8 text-center short:py-4">
+      <a href="/" className="absolute top-3 left-3 z-10 rounded-full px-2 py-1 text-sm text-smoke hover:text-gold focus-visible:text-gold">&lsaquo; All games</a>
       <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mb-2 hidden text-xs font-bold tracking-[0.4em] text-smoke uppercase sm:block">
         A street-noir deckbuilder
       </motion.p>
