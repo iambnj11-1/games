@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0c10" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/concretekings/favicon.svg" />
+    <title>Corner Pocket · Games by B</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0b0c10; --panel: #15171d; --line: #2a2d36; --text: #ece9e2; --muted: #9a9890; --gold: #e2b54a; --good: #7bd389; --bad: #e2574a; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+      body {
+        background: radial-gradient(1200px 600px at 50% -10%, #1d1f27 0%, var(--bg) 60%) fixed;
+        color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex; flex-direction: column; align-items: center; height: 100dvh;
+        padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+        user-select: none; -webkit-user-select: none;
+      }
+      header { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .back { color: var(--muted); text-decoration: none; font-size: .9rem; padding: 6px 0; white-space: nowrap; }
+      .back:hover, .back:focus-visible { color: var(--gold); }
+      h1 { font: 700 clamp(1.1rem, 5.5vw, 1.6rem)/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .03em; text-transform: uppercase; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .bar { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+      .stats { display: flex; gap: 14px; font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); }
+      .stats b { color: var(--text); }
+      .seg { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+      .seg button { appearance: none; border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; }
+      .seg button[aria-pressed="true"] { background: var(--gold); color: #17130a; }
+      .seg button:focus-visible { outline: 2px solid var(--text); }
+      .ghost { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 14px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+      .ghost:hover, .ghost:focus-visible, .ghost[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); outline: none; }
+      .stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; display: grid; place-items: center; }
+      .overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgba(11,12,16,.55); z-index: 5; }
+      .panel { background: rgba(21,23,29,.96); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; max-width: 300px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+      .panel h2 { margin: 0 0 6px; font: 700 1.6rem/1.1 Impact, "Arial Narrow Bold", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+      .panel p { margin: 0 0 14px; color: var(--muted); font-size: .92rem; }
+      .btn { appearance: none; border: 0; background: var(--gold); color: #17130a; font: 700 1rem/1 system-ui, sans-serif; padding: 12px 22px; border-radius: 999px; cursor: pointer; }
+      .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+      .hidden { display: none !important; }
+      .status { min-height: 1.4em; color: var(--muted); font-size: .95rem; text-align: center; margin: 8px 0 0; }
+      .stage canvas { display: block; touch-action: none; }
+      .players { width: 100%; max-width: 560px; display: flex; justify-content: space-between; gap: 8px; margin: 8px 0 6px; }
+      .pl { flex: 1; min-width: 0; display: flex; gap: 6px; align-items: baseline; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 9px; font-size: .8rem; color: var(--muted); }
+      #pl1 { justify-content: flex-end; }
+      .pl b { color: var(--text); }
+      .pl.now { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+      .pl.now b { color: var(--gold); }
+      .pl .g { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .pl b { white-space: nowrap; }
+      .btns2 { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+      .ctl { width: 100%; max-width: 560px; display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+      .ctl label { font-size: .8rem; color: var(--muted); }
+      .ctl input { flex: 1; accent-color: var(--gold); height: 28px; }
+      .ctl .btn { padding: 11px 20px; }
+      .btn:disabled { opacity: .4; cursor: default; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="back" href="/">&larr; Games</a>
+      <h1>Corner Pocket</h1>
+      <button class="ghost" id="newBtn">New</button>
+    </header>
+    <div class="players">
+      <div class="pl" id="pl0"><b id="n0">You</b><span class="g" id="g0">Open table</span></div>
+      <div class="pl" id="pl1"><span class="g" id="g1">Open table</span><b id="n1">Computer</b></div>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="cv" aria-label="Pool table"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="panel"><h2 id="oTitle">Corner Pocket</h2><p id="oMsg">8-ball pool. Sink all of your group (solids or stripes), then the 8 ball to win.</p><div class="btns2"><button class="btn" data-mode="cpu">vs Computer</button><button class="btn" data-mode="two">2 Players</button></div></div>
+      </div>
+    </div>
+    <div class="ctl">
+      <label for="pow">Power</label>
+      <input type="range" id="pow" min="5" max="100" value="55" aria-label="Shot power" />
+      <button class="btn" id="shoot">Shoot</button>
+    </div>
+    <p class="status" id="status" aria-live="polite">Touch the table to aim. Set power, then Shoot.</p>
+    <script>
+      (() => {
+        const $ = id => document.getElementById(id)
+        const cv = $('cv'), c = cv.getContext('2d'), stage = $('stage')
+        const W = 220, H = 440, RW = 16, CW = W + RW * 2, CH = H + RW * 2, R = 6
+        const FRICTION = 270, E_BALL = 0.95, E_RAIL = 0.78, MAXV = 1250
+        const POCKETS = [[-2, -2, 13], [W + 2, -2, 13], [-5, H / 2, 11], [W + 5, H / 2, 11], [-2, H + 2, 13], [W + 2, H + 2, 13]]
+        const COL = ['#ffffff', '#f2c22e', '#2f63d9', '#d83a2f', '#6a3fb5', '#ef7d22', '#2e9a4f', '#8a2430', '#111111']
+        const HEAD = { x: W / 2, y: H * 0.75 }, FOOT = { x: W / 2, y: H * 0.25 }
+        let mode = localStorage.getItem('cp.mode') === 'two' ? 'two' : 'cpu'
+        let balls, cur, groups, state, angle, inHand, shot, names, msg, dragCue = false, aimTouch = false, cpuTimer, broke, wins = [0, 0]
+
+        const type = n => n === 0 ? 'cue' : n === 8 ? 'eight' : n < 8 ? 'solid' : 'stripe'
+        const other = g => g === 'solid' ? 'stripe' : 'solid'
+        const left = (bs, g) => bs.filter(b => !b.in && type(b.n) === g).length
+
+        function rack() {
+          const bs = [{ n: 0, x: HEAD.x, y: HEAD.y, vx: 0, vy: 0, in: false }]
+          const order = [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15].sort(() => Math.random() - 0.5)
+          // 8 in the middle of row 3; back corners one solid and one stripe.
+          const slots = []
+          for (let k = 0; k < 5; k++) for (let j = 0; j <= k; j++) slots.push([k, j])
+          const pick = []
+          for (const [k, j] of slots) {
+            let n
+            if (k === 2 && j === 1) n = 8
+            else if (k === 4 && j === 0) { n = order.find(x => x < 8); order.splice(order.indexOf(n), 1) }
+            else if (k === 4 && j === 4) { n = order.find(x => x > 8); order.splice(order.indexOf(n), 1) }
+            else n = null
+            pick.push(n)
+          }
+          slots.forEach(([k, j], i) => {
+            const n = pick[i] ?? order.pop()
+            bs.push({ n, x: FOOT.x + (j - k / 2) * (2 * R + 0.3), y: FOOT.y - k * (2 * R + 0.3) * 0.866, vx: 0, vy: 0, in: false })
+          })
+          return bs
+        }
+
+        // ---------- physics ----------
+        function step(bs, dt, ev) {
+          for (const b of bs) {
+            if (b.in) continue
+            const sp = Math.hypot(b.vx, b.vy)
+            if (sp > 0) { const ns = Math.max(0, sp - FRICTION * dt); b.vx *= ns / sp; b.vy *= ns / sp; if (ns < 2) { b.vx = 0; b.vy = 0 } }
+            b.x += b.vx * dt; b.y += b.vy * dt
+            // pockets
+            for (let p = 0; p < 6; p++) { const [px, py, pr] = POCKETS[p]; if ((b.x - px) ** 2 + (b.y - py) ** 2 < pr * pr) { sink(b, ev); break } }
+            if (b.in) continue
+            const nearCorner = (b.y < 15 || b.y > H - 15), nearSide = Math.abs(b.y - H / 2) < 11
+            const xOpen = nearCorner || nearSide, yOpen = b.x < 15 || b.x > W - 15
+            if (b.x < R) { if (xOpen) { if (b.x < -R) sink(b, ev) } else { b.x = R; b.vx = Math.abs(b.vx) * E_RAIL; ev && (ev.rail = true) } }
+            else if (b.x > W - R) { if (xOpen) { if (b.x > W + R) sink(b, ev) } else { b.x = W - R; b.vx = -Math.abs(b.vx) * E_RAIL; ev && (ev.rail = true) } }
+            if (b.in) continue
+            if (b.y < R) { if (yOpen) { if (b.y < -R) sink(b, ev) } else { b.y = R; b.vy = Math.abs(b.vy) * E_RAIL; ev && (ev.rail = true) } }
+            else if (b.y > H - R) { if (yOpen) { if (b.y > H + R) sink(b, ev) } else { b.y = H - R; b.vy = -Math.abs(b.vy) * E_RAIL; ev && (ev.rail = true) } }
+          }
+          for (let i = 0; i < bs.length; i++) {
+            const a = bs[i]; if (a.in) continue
+            for (let j = i + 1; j < bs.length; j++) {
+              const b = bs[j]; if (b.in) continue
+              const dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy
+              if (d2 >= 4 * R * R || d2 === 0) continue
+              const d = Math.sqrt(d2), nx = dx / d, ny = dy / d
+              const rel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny
+              if (rel > 0) {
+                const jm = rel * (1 + E_BALL) / 2
+                a.vx -= jm * nx; a.vy -= jm * ny; b.vx += jm * nx; b.vy += jm * ny
+                if (ev && ev.first == null && (a.n === 0 || b.n === 0)) ev.first = a.n === 0 ? b.n : a.n
+                if (ev && rel > 60) ev.clack = Math.max(ev.clack || 0, rel)
+              }
+              const push = (2 * R - d) / 2; a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push
+            }
+          }
+        }
+        function sink(b, ev) { b.in = true; b.vx = b.vy = 0; if (ev) ev.potted.push(b.n) }
+        const moving = bs => bs.some(b => !b.in && (b.vx || b.vy))
+        function simulate(bs, ang, pw) {
+          const s = bs.map(b => ({ ...b })), cue = s[0], v = 80 + pw * (MAXV - 80)
+          cue.vx = Math.cos(ang) * v; cue.vy = Math.sin(ang) * v
+          const ev = { first: null, potted: [] }
+          for (let t = 0; t < 2400 && moving(s); t++) step(s, 1 / 240, ev)
+          return { s, ev }
+        }
+
+        // ---------- rules ----------
+        function judge(ev, before, g, isBreak) {
+          // returns { foul, reason, lose, win, assign, keep }
+          const mine = g[cur], ownLeft = mine ? left(before, mine) : 7
+          const out = { foul: false, reason: '', lose: false, win: false, assign: null, keep: false }
+          const cuePotted = ev.potted.includes(0), eight = ev.potted.includes(8)
+          if (ev.first == null) { out.foul = true; out.reason = 'No ball was hit.' }
+          else if (mine && ownLeft > 0 && type(ev.first) !== mine) { out.foul = true; out.reason = 'You have to hit your own group first.' }
+          else if (mine && ownLeft === 0 && ev.first !== 8) { out.foul = true; out.reason = 'You have to hit the 8 ball first.' }
+          else if (!mine && ev.first === 8 && !isBreak) { out.foul = true; out.reason = 'You can\'t hit the 8 first on an open table.' }
+          if (cuePotted) { out.foul = true; out.reason = 'Scratch! The cue ball went in.' }
+          if (eight && !isBreak) {
+            if (mine && ownLeft === 0 && !out.foul) out.win = true
+            else out.lose = true
+            return out
+          }
+          const pot = ev.potted.filter(n => n !== 0 && n !== 8)
+          if (!out.foul && !mine && pot.length && !isBreak) out.assign = type(pot[0])
+          const grp = mine || out.assign
+          out.keep = !out.foul && (grp ? pot.some(n => type(n) === grp) : pot.length > 0)
+          return out
+        }
+
+        // ---------- game flow ----------
+        function newGame() {
+          clearTimeout(cpuTimer)
+          balls = rack(); cur = 0; groups = [null, null]; state = 'aim'; angle = -Math.PI / 2; inHand = 'kitchen'; broke = false
+          names = mode === 'cpu' ? ['You', 'Computer'] : ['Player 1', 'Player 2']
+          $('overlay').classList.add('hidden')
+            say(isCpu() ? 'Computer breaks.' : (mode === 'cpu' ? 'Your break. Drag the white ball to place it, touch the table to aim.' : names[cur] + ' breaks.'))
+          hud(); turnStart()
+        }
+        const isCpu = () => mode === 'cpu' && cur === 1
+        function hud() {
+          for (let i = 0; i < 2; i++) {
+            $('n' + i).textContent = names[i]
+            const g = groups[i]
+            $('g' + i).textContent = g ? (g === 'solid' ? 'Solids' : 'Stripes') + ' · ' + (left(balls, g) ? left(balls, g) + ' left' : 'on the 8') : 'Open table'
+            $('pl' + i).classList.toggle('now', cur === i && state !== 'over')
+          }
+          const can = state === 'aim' && !isCpu()
+          $('shoot').disabled = !can; $('pow').disabled = !can
+        }
+        function say(t) { msg = t; $('status').textContent = t }
+        function turnStart() {
+          hud()
+          if (isCpu()) { state = 'cpu'; hud(); cpuTimer = setTimeout(cpuTurn, 700) }
+          else state = 'aim'
+          hud()
+        }
+        function shoot(ang, pw) {
+          if (state !== 'aim' && state !== 'cpu') return
+          const cue = balls[0], v = 80 + pw * (MAXV - 80)
+          cue.vx = Math.cos(ang) * v; cue.vy = Math.sin(ang) * v
+          shot = { ev: { first: null, potted: [] }, before: balls.map(b => ({ ...b })), isBreak: !broke }
+          broke = true; inHand = null; state = 'moving'; hud(); sound(Math.min(1, pw + 0.2))
+        }
+        function resolve() {
+          const { ev, before, isBreak } = shot
+          const r = judge(ev, before, groups, isBreak)
+          if (isBreak && ev.potted.includes(8)) { const e = balls.find(b => b.n === 8); e.in = false; place(e, FOOT.x, FOOT.y) }
+          if (r.win || r.lose) {
+            state = 'over'; hud()
+            const winner = r.win ? cur : 1 - cur
+            wins[winner]++
+            const t = mode === 'cpu' ? (winner === 0 ? 'You win!' : 'Computer wins') : names[winner] + ' wins!'
+            const why = r.win ? (cur === winner ? 'Sank the 8 ball.' : '') : (r.foul && ev.potted.includes(0) ? 'Scratched on the 8 ball.' : 'The 8 ball went in too early.')
+            say(t); $('oTitle').textContent = t; $('oMsg').textContent = why
+            setTimeout(() => { $('overlay').classList.remove('hidden'); $('overlay').querySelector(`[data-mode="${mode}"]`).focus() }, 700)
+            return
+          }
+          if (r.assign) { groups[cur] = r.assign; groups[1 - cur] = other(r.assign) }
+          const who = n => mode === 'cpu' ? (n === 0 ? 'You' : 'Computer') : names[n]
+          if (balls[0].in) { balls[0].in = false; place(balls[0], HEAD.x, HEAD.y) }
+          if (r.foul) {
+            cur = 1 - cur; inHand = 'any'
+            say(`Foul: ${r.reason} ${who(cur)} ${mode === 'cpu' && cur === 0 ? 'have' : 'has'} ball in hand.`)
+          } else if (r.keep) {
+            const you = mode === 'cpu' && cur === 0
+            const grp = r.assign ? `${who(cur)} ${you ? 'are' : 'is'} ${r.assign === 'solid' ? 'solids' : 'stripes'}.` : 'Nice shot.'
+            say(grp + (you ? ' Go again.' : ` ${who(cur)} shoots again.`))
+          } else {
+            cur = 1 - cur
+            say(mode === 'cpu' ? (cur === 0 ? 'Your turn.' : 'Computer\'s turn.') : names[cur] + '\'s turn.')
+          }
+          turnStart()
+        }
+        function free(x, y, skip) { return balls.every(b => b === skip || b.in || (b.x - x) ** 2 + (b.y - y) ** 2 >= (2 * R + 0.5) ** 2) }
+        function place(b, x, y) {
+          for (let k = 0; k < 200; k++) {
+            const a = k * 0.7, d = k * 0.8, nx = Math.max(R, Math.min(W - R, x + Math.cos(a) * d)), ny = Math.max(R, Math.min(H - R, y + Math.sin(a) * d))
+            if (free(nx, ny, b)) { b.x = nx; b.y = ny; b.vx = b.vy = 0; return }
+          }
+        }
+
+        // ---------- computer ----------
+        function targets(bs, g) {
+          const mine = g[cur]
+          if (mine && left(bs, mine) === 0) return bs.filter(b => !b.in && b.n === 8)
+          return bs.filter(b => !b.in && b.n !== 0 && b.n !== 8 && (!mine || type(b.n) === mine))
+        }
+        function scoreSim(res, before, isBreak) {
+          const r = judge(res.ev, before, groups, isBreak)
+          if (r.lose) return -1000
+          if (r.win) return 1000
+          let s = r.foul ? -60 : 0
+          if (r.keep) s += 40 + res.ev.potted.length * 8
+          // leave: count own balls left (fewer is better) and cue ball not hugging a rail
+          const cue = res.s[0]; if (!r.foul && (cue.x < 12 || cue.x > W - 12 || cue.y < 12 || cue.y > H - 12)) s -= 4
+          if (!r.foul && !r.keep) s += 2
+          return s
+        }
+        function candidates(bs) {
+          const cue = bs[0], out = []
+          for (const t of targets(bs, groups)) {
+            for (const [px, py] of POCKETS) {
+              const tx = px - t.x, ty = py - t.y, tl = Math.hypot(tx, ty)
+              const gx = t.x - tx / tl * 2 * R, gy = t.y - ty / tl * 2 * R
+              const ax = gx - cue.x, ay = gy - cue.y, al = Math.hypot(ax, ay)
+              const cos = (ax * tx + ay * ty) / (al * tl)
+              if (cos < 0.25) continue
+              const ang = Math.atan2(ay, ax), dist = al + tl
+              for (const f of [0.75, 1.1, 1.6]) out.push({ ang, pw: Math.min(1, 0.12 + dist / 1100 * f / cos) })
+            }
+            const dx = t.x - cue.x, dy = t.y - cue.y
+            out.push({ ang: Math.atan2(dy, dx), pw: 0.45 })
+          }
+          return out
+        }
+        function bestShot(bs) {
+          const before = bs.map(b => ({ ...b })), isBreak = !broke
+          if (isBreak) return { ang: -Math.PI / 2 + (Math.random() - 0.5) * 0.03, pw: 1, score: 0 }
+          let best = null
+          for (const cnd of candidates(bs)) {
+            const res = simulate(bs, cnd.ang, cnd.pw)
+            const sc = scoreSim(res, before, false) + Math.random() * 3
+            if (!best || sc > best.score) best = { ...cnd, score: sc }
+          }
+          if (!best || best.score < -50) {
+            // nothing safe found: try a fan of angles
+            for (let k = 0; k < 36; k++) { const ang = k / 36 * Math.PI * 2; for (const pw of [0.3, 0.6]) { const sc = scoreSim(simulate(bs, ang, pw), before, false); if (!best || sc > best.score) best = { ang, pw, score: sc } } }
+          }
+          return best
+        }
+        function cpuTurn() {
+          if (state !== 'cpu') return
+          if (inHand) {
+            // try a few spots for the cue ball and keep the one with the best shot
+            let bestSpot = null
+            for (let k = 0; k < 10; k++) {
+              const x = R + Math.random() * (W - 2 * R), y = inHand === 'kitchen' ? HEAD.y + Math.random() * (H - HEAD.y - R) : R + Math.random() * (H - 2 * R)
+              if (!free(x, y, balls[0])) continue
+              const save = [balls[0].x, balls[0].y]; balls[0].x = x; balls[0].y = y
+              const sh = bestShot(balls); balls[0].x = save[0]; balls[0].y = save[1]
+              if (!bestSpot || sh.score > bestSpot.score) bestSpot = { x, y, score: sh.score }
+            }
+            if (bestSpot) { balls[0].x = bestSpot.x; balls[0].y = bestSpot.y }
+          }
+          const sh = bestShot(balls)
+          angle = sh.ang + (Math.random() - 0.5) * 0.05
+          // show the aim for a moment, then shoot
+          cpuTimer = setTimeout(() => shoot(angle, sh.pw), 650)
+        }
+
+        // ---------- sound ----------
+        let ac
+        function sound(v) {
+          try {
+            ac = ac || new (window.AudioContext || window.webkitAudioContext)()
+            const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = 900
+            g.gain.setValueAtTime(0.15 * v, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.06)
+            o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.07)
+          } catch { }
+        }
+
+        // ---------- drawing ----------
+        let scale = 1, dpr = 1
+        function size() {
+          const st = stage.getBoundingClientRect()
+          scale = Math.max(0.5, Math.min((st.width - 4) / CW, (st.height - 4) / CH, 1.8)); dpr = devicePixelRatio || 1
+          cv.width = CW * scale * dpr; cv.height = CH * scale * dpr; cv.style.width = CW * scale + 'px'; cv.style.height = CH * scale + 'px'
+        }
+        function rayHit() {
+          // first thing the cue ball would touch along the aim line
+          const cue = balls[0], dx = Math.cos(angle), dy = Math.sin(angle)
+          let best = 1e9, hit = null
+          for (const b of balls) {
+            if (b === cue || b.in) continue
+            const fx = b.x - cue.x, fy = b.y - cue.y, t = fx * dx + fy * dy
+            if (t <= 0) continue
+            const perp2 = fx * fx + fy * fy - t * t, rr = 4 * R * R
+            if (perp2 > rr) continue
+            const tt = t - Math.sqrt(rr - perp2)
+            if (tt < best) { best = tt; hit = b }
+          }
+          let wall = 1e9
+          if (dx > 0) wall = Math.min(wall, (W - R - cue.x) / dx); if (dx < 0) wall = Math.min(wall, (R - cue.x) / dx)
+          if (dy > 0) wall = Math.min(wall, (H - R - cue.y) / dy); if (dy < 0) wall = Math.min(wall, (R - cue.y) / dy)
+          if (wall < best) return { t: wall, hit: null }
+          return { t: best, hit }
+        }
+        function drawBall(b) {
+          const x = b.x, y = b.y
+          c.save(); c.translate(x, y)
+          c.beginPath(); c.arc(0, 0, R, 0, 7); c.fillStyle = b.n > 8 ? '#f6f2e8' : COL[b.n] || '#fff'; c.fill()
+          if (b.n > 8) { c.save(); c.clip(); c.fillStyle = COL[b.n - 8]; c.fillRect(-R, -R * 0.55, 2 * R, R * 1.1); c.restore() }
+          if (b.n > 0) { c.beginPath(); c.arc(0, 0, R * 0.48, 0, 7); c.fillStyle = '#fff'; c.fill(); c.fillStyle = '#111'; c.font = `700 ${b.n > 9 ? 4.2 : 5}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(b.n, 0, 0.3) }
+          c.beginPath(); c.arc(-R * 0.35, -R * 0.4, R * 0.28, 0, 7); c.fillStyle = 'rgba(255,255,255,.55)'; c.fill()
+          c.beginPath(); c.arc(0, 0, R, 0, 7); c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 0.6; c.stroke()
+          c.restore()
+        }
+        function draw() {
+          c.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0)
+          // rails
+          c.fillStyle = '#4a2c17'; c.beginPath(); c.roundRect ? c.roundRect(0, 0, CW, CH, 12) : c.rect(0, 0, CW, CH); c.fill()
+          c.fillStyle = '#5d3a1f'; c.fillRect(4, 4, CW - 8, CH - 8)
+          c.translate(RW, RW)
+          const g = c.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, H * 0.7); g.addColorStop(0, '#1f7a4a'); g.addColorStop(1, '#14553a')
+          c.fillStyle = g; c.fillRect(0, 0, W, H)
+          // diamonds + head line
+          c.fillStyle = 'rgba(236,233,226,.7)'
+          for (let k = 1; k < 4; k++) { c.fillRect(W * k / 4 - 1, -9, 2, 2); c.fillRect(W * k / 4 - 1, H + 7, 2, 2) }
+          for (let k = 1; k < 8; k++) if (k !== 4) { c.fillRect(-9, H * k / 8 - 1, 2, 2); c.fillRect(W + 7, H * k / 8 - 1, 2, 2) }
+          c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, HEAD.y); c.lineTo(W, HEAD.y); c.stroke()
+          c.fillStyle = 'rgba(255,255,255,.18)'; c.beginPath(); c.arc(FOOT.x, FOOT.y, 1.5, 0, 7); c.fill()
+          for (const [px, py, pr] of POCKETS) { c.beginPath(); c.arc(px, py, pr, 0, 7); c.fillStyle = '#0a0a0a'; c.fill() }
+          // aim
+          const cue = balls[0]
+          if ((state === 'aim' || state === 'cpu') && !cue.in) {
+            const { t, hit } = rayHit(), dx = Math.cos(angle), dy = Math.sin(angle)
+            const gx = cue.x + dx * t, gy = cue.y + dy * t
+            c.setLineDash([3, 4]); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1
+            c.beginPath(); c.moveTo(cue.x, cue.y); c.lineTo(gx, gy); c.stroke(); c.setLineDash([])
+            c.beginPath(); c.arc(gx, gy, R, 0, 7); c.strokeStyle = 'rgba(255,255,255,.7)'; c.stroke()
+            if (hit) {
+              const nx = hit.x - gx, ny = hit.y - gy, nl = Math.hypot(nx, ny)
+              c.strokeStyle = 'rgba(226,181,74,.85)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(hit.x, hit.y); c.lineTo(hit.x + nx / nl * 36, hit.y + ny / nl * 36); c.stroke()
+            }
+            // cue stick
+            const pw = +$('pow').value / 100, back = 10 + pw * 26
+            c.strokeStyle = '#d9b77a'; c.lineWidth = 3.2; c.lineCap = 'round'
+            c.beginPath(); c.moveTo(cue.x - dx * back, cue.y - dy * back); c.lineTo(cue.x - dx * (back + 150), cue.y - dy * (back + 150)); c.stroke()
+            c.strokeStyle = '#e8e4da'; c.beginPath(); c.moveTo(cue.x - dx * back, cue.y - dy * back); c.lineTo(cue.x - dx * (back + 5), cue.y - dy * (back + 5)); c.stroke()
+          }
+          for (const b of balls) if (!b.in) drawBall(b)
+          if (inHand && state === 'aim' && !isCpu()) { c.beginPath(); c.arc(cue.x, cue.y, R + 4, 0, 7); c.strokeStyle = 'rgba(226,181,74,.9)'; c.setLineDash([2, 3]); c.stroke(); c.setLineDash([]) }
+        }
+        let last = performance.now()
+        function loop(t) {
+          let dt = Math.min(0.05, (t - last) / 1000); last = t
+          if (state === 'moving') {
+            const n = Math.ceil(dt * 240)
+            for (let i = 0; i < n; i++) { step(balls, dt / n, shot.ev); if (shot.ev.clack) { sound(Math.min(1, shot.ev.clack / 600)); shot.ev.clack = 0 } }
+            if (!moving(balls)) resolve()
+          }
+          draw(); requestAnimationFrame(loop)
+        }
+
+        // ---------- input ----------
+        function local(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / scale - RW, y: (e.clientY - r.top) / scale - RW } }
+        function aimAt(p) { const cue = balls[0]; if (Math.hypot(p.x - cue.x, p.y - cue.y) > 3) angle = Math.atan2(p.y - cue.y, p.x - cue.x) }
+        function moveCue(p) {
+          const minY = inHand === 'kitchen' ? HEAD.y : R
+          const x = Math.max(R, Math.min(W - R, p.x)), y = Math.max(minY, Math.min(H - R, p.y))
+          if (free(x, y, balls[0])) { balls[0].x = x; balls[0].y = y }
+        }
+        cv.addEventListener('pointerdown', e => {
+          if (state !== 'aim' || isCpu()) return
+          cv.setPointerCapture(e.pointerId); const p = local(e), cue = balls[0]
+          if (inHand && Math.hypot(p.x - cue.x, p.y - cue.y) < 16) { dragCue = true; return }
+          aimTouch = true; aimAt(p)
+        })
+        cv.addEventListener('pointermove', e => {
+          if (state !== 'aim') return
+          const p = local(e)
+          if (dragCue) moveCue(p); else if (aimTouch || e.pointerType === 'mouse' && e.buttons) aimAt(p)
+        })
+        const up = () => { dragCue = false; aimTouch = false }
+        cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up)
+        $('shoot').addEventListener('click', () => { if (state === 'aim' && !isCpu()) shoot(angle, +$('pow').value / 100) })
+        document.addEventListener('keydown', e => {
+          if (state !== 'aim' || isCpu() || e.target.tagName === 'INPUT' && e.key.startsWith('Arrow') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && false) return
+          const fine = e.shiftKey ? 0.003 : 0.02
+          if (e.key === 'ArrowLeft') { angle -= fine; e.preventDefault() }
+          else if (e.key === 'ArrowRight') { angle += fine; e.preventDefault() }
+          else if (e.key === 'ArrowUp') { $('pow').value = Math.min(100, +$('pow').value + 5); e.preventDefault() }
+          else if (e.key === 'ArrowDown') { $('pow').value = Math.max(5, +$('pow').value - 5); e.preventDefault() }
+          else if (e.key === ' ' || e.key === 'Enter') { if (document.activeElement && document.activeElement.tagName === 'BUTTON' && document.activeElement !== $('shoot')) return; e.preventDefault(); shoot(angle, +$('pow').value / 100) }
+        })
+        document.querySelectorAll('[data-mode]').forEach(x => x.addEventListener('click', () => { mode = x.dataset.mode; localStorage.setItem('cp.mode', mode); newGame() }))
+        $('newBtn').addEventListener('click', () => { clearTimeout(cpuTimer); state = 'over'; hud(); $('oTitle').textContent = 'New game'; $('oMsg').textContent = 'Who do you want to play?'; $('overlay').classList.remove('hidden') })
+        window.__cp = { get balls() { return balls }, get state() { return state }, get cur() { return cur }, get groups() { return groups }, get inHand() { return inHand }, setAngle: a => angle = a, shoot: (a, p) => shoot(a, p), bestShot: () => bestShot(balls), simulate, get msg() { return msg } }
+        addEventListener('resize', size); size(); balls = rack(); names = ['You', 'Computer']; groups = [null, null]; cur = 0; state = 'over'; hud(); requestAnimationFrame(loop)
+      })()
+    </script>
+    <script src="/feedback.js" defer></script>
+  </body>
+</html>
