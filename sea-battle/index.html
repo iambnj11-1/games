@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0c10" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/concretekings/favicon.svg" />
+    <title>Sea Battle · Games by B</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0b0c10; --panel: #15171d; --line: #2a2d36; --text: #ece9e2; --muted: #9a9890; --gold: #e2b54a; --good: #7bd389; --bad: #e2574a; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+      body {
+        background: radial-gradient(1200px 600px at 50% -10%, #1d1f27 0%, var(--bg) 60%) fixed;
+        color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex; flex-direction: column; align-items: center; height: 100dvh;
+        padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+        user-select: none; -webkit-user-select: none;
+      }
+      header { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .back { color: var(--muted); text-decoration: none; font-size: .9rem; padding: 6px 0; white-space: nowrap; }
+      .back:hover, .back:focus-visible { color: var(--gold); }
+      h1 { font: 700 clamp(1.1rem, 5.5vw, 1.6rem)/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .03em; text-transform: uppercase; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .bar { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+      .stats { display: flex; gap: 14px; font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); }
+      .stats b { color: var(--text); }
+      .seg { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+      .seg button { appearance: none; border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; }
+      .seg button[aria-pressed="true"] { background: var(--gold); color: #17130a; }
+      .seg button:focus-visible { outline: 2px solid var(--text); }
+      .ghost { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 14px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+      .ghost:hover, .ghost:focus-visible, .ghost[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); outline: none; }
+      .stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; display: grid; place-items: center; }
+      .overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgba(11,12,16,.55); z-index: 5; }
+      .panel { background: rgba(21,23,29,.96); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; max-width: 300px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+      .panel h2 { margin: 0 0 6px; font: 700 1.6rem/1.1 Impact, "Arial Narrow Bold", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+      .panel p { margin: 0 0 14px; color: var(--muted); font-size: .92rem; }
+      .btn { appearance: none; border: 0; background: var(--gold); color: #17130a; font: 700 1rem/1 system-ui, sans-serif; padding: 12px 22px; border-radius: 999px; cursor: pointer; }
+      .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+      .hidden { display: none !important; }
+      .status { min-height: 1.4em; color: var(--muted); font-size: .95rem; text-align: center; margin: 8px 0 0; }
+      .stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+      .label { gap: 12px; white-space: nowrap; font: 700 .72rem/1 system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; width: 100%; }
+      .wrap { display: flex; flex-direction: column; gap: 5px; align-items: center; }
+      .sea { display: grid; grid-template-columns: repeat(10, var(--c)); gap: 2px; padding: 3px; background: #0f2a44; border-radius: 8px; touch-action: manipulation; }
+      .sea .t { width: var(--c); height: var(--c); border: 0; padding: 0; border-radius: 3px; background: #163a5c; position: relative; display: grid; place-items: center; }
+      .sea.enemy .t:not(.shot) { cursor: crosshair; }
+      .sea.enemy .t:not(.shot):hover { background: #1f4d78; }
+      .sea .t:focus-visible { outline: 2px solid var(--gold); z-index: 1; }
+      .sea .t.ship { background: #8a8f9c; }
+      .sea .t.miss::after { content: ""; width: 26%; height: 26%; border-radius: 50%; background: #9fc3e6; opacity: .8; }
+      .sea .t.hit { background: #c9402f; }
+      .sea .t.hit::after { content: "✕"; color: #fff; font: 800 calc(var(--c) * .6)/1 system-ui, sans-serif; }
+      .sea .t.sunk { background: #5a1d16; }
+      .sea .t.new { animation: boom .4s ease-out; }
+      .fleet { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; font-size: .72rem; color: var(--muted); }
+      .fleet span { padding: 2px 7px; border: 1px solid var(--line); border-radius: 999px; }
+      .fleet span.gone { text-decoration: line-through; opacity: .45; }
+      .acts { display: flex; gap: 8px; }
+      .acts .btn { padding: 10px 18px; }
+      @keyframes boom { 0% { transform: scale(1.5); filter: brightness(2); } }
+      @media (prefers-reduced-motion: reduce) { .sea .t.new { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="back" href="/">&larr; Games</a>
+      <h1>Sea Battle</h1>
+      <button class="ghost" id="newBtn">New game</button>
+    </header>
+    <div class="bar">
+      <div class="stats"><span>Shots <b id="shots">0</b></span><span>Hits <b id="hits">0</b></span></div>
+      <div class="stats"><span>Wins <b id="wins">0</b></span></div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="wrap" id="enemyWrap">
+        <div class="label"><span>Enemy waters</span><span id="eLeft"></span></div>
+        <div class="sea enemy" id="enemy" role="grid" aria-label="Enemy board"></div>
+        <div class="fleet" id="eFleet"></div>
+      </div>
+      <div class="wrap" id="meWrap">
+        <div class="label"><span id="meLabel">Your fleet</span><span id="mLeft"></span></div>
+        <div class="sea" id="me" role="grid" aria-label="Your board"></div>
+      </div>
+      <div class="acts" id="placeActs"><button class="ghost" id="shuffle">Shuffle ships</button><button class="btn" id="startBtn">Start battle</button></div>
+      <div class="overlay hidden" id="overlay">
+        <div class="panel"><h2 id="oTitle"></h2><p id="oMsg"></p><button class="btn" id="again">Play again</button></div>
+      </div>
+    </div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <script>
+      (() => {
+        const $ = id => document.getElementById(id)
+        const SHIPS = [['Carrier', 5], ['Battleship', 4], ['Cruiser', 3], ['Submarine', 3], ['Destroyer', 2]]
+        let me, foe, phase, busy, shots, hits, ai, wins = Number(localStorage.getItem('sb.wins.v1') || 0)
+        const eCells = [], mCells = []
+
+        function placeFleet() {
+          const owner = Array(100).fill(-1), ships = []
+          SHIPS.forEach(([name, len], id) => {
+            for (;;) {
+              const h = Math.random() < .5, r = Math.floor(Math.random() * (h ? 10 : 11 - len)), c = Math.floor(Math.random() * (h ? 11 - len : 10))
+              const cells = Array.from({ length: len }, (_, k) => (r + (h ? 0 : k)) * 10 + c + (h ? k : 0))
+              // Keep ships from touching, which feels fairer.
+              const near = cells.some(i => { const rr = Math.floor(i / 10), cc = i % 10; for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const r2 = rr + dr, c2 = cc + dc; if (r2 >= 0 && r2 < 10 && c2 >= 0 && c2 < 10 && owner[r2 * 10 + c2] >= 0) return true } return false })
+              if (near) continue
+              cells.forEach(i => owner[i] = id); ships.push({ name, len, cells, hits: 0 }); break
+            }
+          })
+          return { owner, ships, shot: Array(100).fill(false) }
+        }
+        function newGame() {
+          me = placeFleet(); foe = placeFleet(); phase = 'place'; busy = false; shots = 0; hits = 0
+          ai = { targets: [], hitsOpen: [] }
+          $('overlay').classList.add('hidden'); $('placeActs').classList.remove('hidden'); $('enemyWrap').classList.add('hidden')
+          $('meLabel').textContent = 'Your fleet'
+          $('status').textContent = 'Here is your fleet. Shuffle until you like it, then start.'
+          size(); render()
+        }
+        function startBattle() {
+          phase = 'play'; $('placeActs').classList.add('hidden'); $('enemyWrap').classList.remove('hidden')
+          $('status').textContent = 'Your turn. Tap a square in enemy waters to fire.'
+          size(); render()
+        }
+        function build(el, arr, enemy) {
+          for (let i = 0; i < 100; i++) {
+            const t = document.createElement('button'); t.className = 't'; t.tabIndex = enemy ? 0 : -1
+            t.setAttribute('aria-label', 'ABCDEFGHIJ'[i % 10] + (Math.floor(i / 10) + 1))
+            if (enemy) t.addEventListener('click', () => fire(i)); else t.disabled = true
+            el.appendChild(t); arr.push(t)
+          }
+        }
+        function paint(cells, b, reveal) {
+          cells.forEach((t, i) => {
+            const o = b.owner[i], s = b.shot[i]
+            const sunk = o >= 0 && b.ships[o].hits === b.ships[o].len
+            t.className = 't' + (s ? ' shot' : '') + (s && o < 0 ? ' miss' : '') + (s && o >= 0 ? ' hit' : '') + (sunk ? ' sunk' : '') + (!s && o >= 0 && reveal ? ' ship' : '') + (t.dataset.new ? ' new' : '')
+            delete t.dataset.new
+          })
+        }
+        function render() {
+          paint(eCells, foe, phase === 'over')
+          paint(mCells, me, true)
+          $('eFleet').innerHTML = foe.ships.map(s => `<span class="${s.hits === s.len ? 'gone' : ''}">${s.name} ${s.len}</span>`).join('')
+          $('eLeft').textContent = foe.ships.filter(s => s.hits < s.len).length + ' ships left'
+          $('mLeft').textContent = phase === 'place' ? '' : me.ships.filter(s => s.hits < s.len).length + ' ships left'
+          $('shots').textContent = shots; $('hits').textContent = hits; $('wins').textContent = wins
+        }
+        function shoot(b, i) {
+          b.shot[i] = true
+          const o = b.owner[i]; if (o < 0) return { hit: false }
+          const s = b.ships[o]; s.hits++
+          return { hit: true, sunk: s.hits === s.len ? s : null }
+        }
+        const wait = ms => new Promise(r => setTimeout(r, ms))
+        async function fire(i) {
+          if (phase !== 'play' || busy || foe.shot[i]) return
+          busy = true; shots++
+          const r = shoot(foe, i); if (r.hit) hits++
+          eCells[i].dataset.new = 1
+          $('status').textContent = r.sunk ? `You sank their ${r.sunk.name}!` : r.hit ? 'Hit!' : 'Miss.'
+          render()
+          if (foe.ships.every(s => s.hits === s.len)) return end(true)
+          await wait(650)
+          $('status').textContent = 'Enemy is aiming…'; await wait(450)
+          const j = aiPick(), rr = shoot(me, j)
+          aiLearn(j, rr)
+          mCells[j].dataset.new = 1
+          $('status').textContent = (rr.sunk ? `They sank your ${rr.sunk.name}!` : rr.hit ? 'They hit your ship!' : 'They missed.') + ' Your turn.'
+          render()
+          if (me.ships.every(s => s.hits === s.len)) return end(false)
+          busy = false
+        }
+        const nbrs = i => { const r = Math.floor(i / 10), c = i % 10, o = []; if (r > 0) o.push(i - 10); if (r < 9) o.push(i + 10); if (c > 0) o.push(i - 1); if (c < 9) o.push(i + 1); return o }
+        function aiPick() {
+          const open = ai.hitsOpen
+          if (open.length >= 2) {
+            // Two hits in a line: keep going along that line.
+            const sorted = open.slice().sort((a, b) => a - b), horiz = Math.floor(sorted[0] / 10) === Math.floor(sorted[1] / 10) && Math.abs(sorted[1] - sorted[0]) < 10
+            const step = horiz ? 1 : 10, lo = sorted[0] - step, hi = sorted[sorted.length - 1] + step
+            const ok = x => x >= 0 && x < 100 && !me.shot[x] && (!horiz || Math.floor(x / 10) === Math.floor(sorted[0] / 10))
+            const c = [lo, hi].filter(ok); if (c.length) return c[Math.floor(Math.random() * c.length)]
+          }
+          if (open.length) { const c = open.flatMap(nbrs).filter(x => !me.shot[x]); if (c.length) return c[Math.floor(Math.random() * c.length)] }
+          const minLen = Math.min(...me.ships.filter(s => s.hits < s.len).map(s => s.len))
+          let free = [...Array(100).keys()].filter(x => !me.shot[x] && (Math.floor(x / 10) + x % 10) % minLen === 0)
+          if (!free.length) free = [...Array(100).keys()].filter(x => !me.shot[x])
+          // Skip squares touching a sunk ship (ships never touch).
+          const touchSunk = x => { const r = Math.floor(x / 10), c = x % 10; for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const r2 = r + dr, c2 = c + dc; if (r2 < 0 || r2 > 9 || c2 < 0 || c2 > 9) continue; const k = r2 * 10 + c2, o = me.owner[k]; if (me.shot[k] && o >= 0 && me.ships[o].hits === me.ships[o].len) return true } return false }
+          const better = free.filter(x => !touchSunk(x)); if (better.length) free = better
+          return free[Math.floor(Math.random() * free.length)]
+        }
+        function aiLearn(i, r) {
+          if (!r.hit) return
+          ai.hitsOpen.push(i)
+          if (r.sunk) ai.hitsOpen = ai.hitsOpen.filter(x => !r.sunk.cells.includes(x))
+        }
+        function end(won) {
+          phase = 'over'; busy = false
+          if (won) { wins++; localStorage.setItem('sb.wins.v1', wins) }
+          render()
+          $('oTitle').textContent = won ? 'Victory!' : 'Your fleet sank'
+          $('oMsg').textContent = won ? `You sank every ship in ${shots} shots (${Math.round(hits / shots * 100)}% hits).` : 'Their remaining ships are shown on the enemy board.'
+          setTimeout(() => { $('overlay').classList.remove('hidden'); $('again').focus() }, 900)
+        }
+        function size() {
+          const st = $('stage').getBoundingClientRect()
+          if (phase === 'place') { $('me').style.setProperty('--c', Math.floor(Math.max(18, Math.min(40, (st.width - 30) / 10 - 2, (st.height - 110) / 10 - 2))) + 'px'); return }
+          const big = Math.floor(Math.max(18, Math.min(42, (st.width - 30) / 10 - 2, (st.height - 90) / 15 - 2)))
+          const small = Math.max(10, Math.floor(big * .45))
+          $('enemy').style.setProperty('--c', big + 'px'); $('me').style.setProperty('--c', small + 'px')
+        }
+        build($('enemy'), eCells, true); build($('me'), mCells, false)
+        $('shuffle').addEventListener('click', () => { me = placeFleet(); render() })
+        $('startBtn').addEventListener('click', startBattle)
+        $('newBtn').addEventListener('click', newGame); $('again').addEventListener('click', newGame)
+        addEventListener('resize', size)
+        newGame()
+      })()
+    </script>
+    <script src="/feedback.js" defer></script>
+  </body>
+</html>
