@@ -1,0 +1,13 @@
+// Cloudflare settings for games.bnjcs.xyz.
+// Workers Builds runs `npm run build` (builds every game into dist/),
+// then `npx wrangler deploy` uploads dist/ as static files. No server code.
+// The custom domain games.bnjcs.xyz is attached in the Cloudflare dashboard
+// (Worker > Settings > Domains & Routes), not here.
+{
+  "name": "games",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page"
+  }
+}
