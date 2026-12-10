@@ -41,6 +41,7 @@ export function TitleScreen({ profile, savedRun, onContinue, onAbandon, onNew, o
         <br />
         <span className="text-blood neon-blood">Kings</span>
       </motion.h1>
+      <span className="mt-3 inline-block rounded-full border border-gold/70 px-2.5 py-1 text-[10px] font-bold tracking-[0.25em] text-gold uppercase">Beta</span>
       <p className="mt-3 max-w-md text-sm text-smoke tiny:hidden sm:text-base">Run the block. Stack your deck. Take the city one corner at a time, then take down the Kingpin.</p>
 
       <div className="mt-6 flex w-full max-w-xs flex-col gap-2.5 tiny:mt-4 tiny:gap-2">
