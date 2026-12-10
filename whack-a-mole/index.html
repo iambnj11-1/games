@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0c10" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/concretekings/favicon.svg" />
+    <title>Whack-a-Mole · Games by B</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0b0c10; --panel: #15171d; --line: #2a2d36; --text: #ece9e2; --muted: #9a9890; --gold: #e2b54a; --good: #7bd389; --bad: #e2574a; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+      body {
+        background: radial-gradient(1200px 600px at 50% -10%, #1d1f27 0%, var(--bg) 60%) fixed;
+        color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex; flex-direction: column; align-items: center; height: 100dvh;
+        padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+        user-select: none; -webkit-user-select: none;
+      }
+      header { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .back { color: var(--muted); text-decoration: none; font-size: .9rem; padding: 6px 0; white-space: nowrap; }
+      .back:hover, .back:focus-visible { color: var(--gold); }
+      h1 { font: 700 clamp(1.1rem, 5.5vw, 1.6rem)/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .03em; text-transform: uppercase; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .bar { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+      .stats { display: flex; gap: 14px; font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); }
+      .stats b { color: var(--text); }
+      .seg { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+      .seg button { appearance: none; border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; }
+      .seg button[aria-pressed="true"] { background: var(--gold); color: #17130a; }
+      .seg button:focus-visible { outline: 2px solid var(--text); }
+      .ghost { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 14px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+      .ghost:hover, .ghost:focus-visible, .ghost[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); outline: none; }
+      .stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; display: grid; place-items: center; }
+      .overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgba(11,12,16,.55); z-index: 5; }
+      .panel { background: rgba(21,23,29,.96); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; max-width: 300px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+      .panel h2 { margin: 0 0 6px; font: 700 1.6rem/1.1 Impact, "Arial Narrow Bold", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+      .panel p { margin: 0 0 14px; color: var(--muted); font-size: .92rem; }
+      .btn { appearance: none; border: 0; background: var(--gold); color: #17130a; font: 700 1rem/1 system-ui, sans-serif; padding: 12px 22px; border-radius: 999px; cursor: pointer; }
+      .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+      .hidden { display: none !important; }
+      .status { min-height: 1.4em; color: var(--muted); font-size: .95rem; text-align: center; margin: 8px 0 0; }
+      .field { display: grid; grid-template-columns: repeat(3, var(--h)); gap: calc(var(--h) * .12); touch-action: manipulation; }
+      h1 { font-size: clamp(1rem, 4.8vw, 1.6rem); }
+      .hole { position: relative; width: var(--h); height: var(--h); overflow: hidden; background: none; cursor: pointer; border: 0; padding: 0; outline: none; border-radius: 12px; -webkit-touch-callout: none; }
+      .hole::before { content: ""; position: absolute; left: 6%; right: 6%; bottom: 8%; height: 30%; border-radius: 50%; background: radial-gradient(ellipse at 50% 45%, #050507 0 52%, #24190f 56%, #3b2a1a 72%); }
+      .hole:focus-visible { box-shadow: inset 0 0 0 3px var(--gold); }
+      .mole { position: absolute; left: 18%; width: 64%; height: 72%; bottom: 20%; transform: translateY(135%); transition: transform .12s ease-out; pointer-events: none; }
+      .hole.up .mole { transform: translateY(4%); }
+      .hole.hit .mole { transform: translateY(30%) scaleY(.8); transition: transform .08s; }
+      .mole svg { width: 100%; height: 100%; display: block; }
+      .hole .lip { position: absolute; left: 6%; right: 6%; bottom: 8%; height: 15%; background: #3b2a1a; border-radius: 0 0 50% 50% / 0 0 100% 100%; pointer-events: none; }
+      .pop { position: absolute; left: 50%; top: 10%; transform: translateX(-50%); font: 800 1.1rem/1 system-ui, sans-serif; color: var(--gold); animation: up .6s ease-out forwards; pointer-events: none; z-index: 2; }
+      .pop.bad { color: var(--bad); }
+      .timebar { width: 100%; max-width: 420px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+      .timebar div { height: 100%; background: var(--gold); width: 100%; }
+      @keyframes up { to { transform: translate(-50%, -26px); opacity: 0; } }
+      @media (hover: none) { .keyhint { display: none; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="back" href="/">&larr; Games</a>
+      <h1>Whack-a-Mole</h1>
+      <button class="ghost" id="newBtn">New game</button>
+    </header>
+    <div class="bar">
+      <div class="stats"><span>Score <b id="score">0</b></span><span>Time <b id="time">30</b></span></div>
+      <div class="stats"><span>Best <b id="best">0</b></span></div>
+    </div>
+    <div class="timebar"><div id="tbar"></div></div>
+    <div class="stage" id="stage">
+      <div class="field" id="field"></div>
+      <div class="overlay" id="overlay">
+        <div class="panel"><h2 id="oTitle">Whack-a-Mole</h2><p id="oMsg">Tap the moles as they pop up. Gold ones are worth 3. Don't tap the porcupines!</p><button class="btn" id="go">Play</button></div>
+      </div>
+    </div>
+    <p class="status keyhint" id="status">Keys: 1-9 (number pad layout: 7 8 9 on top)</p>
+    <script>
+      (() => {
+        const $ = id => document.getElementById(id)
+        const MOLE = c => `<svg viewBox="0 0 64 70"><ellipse cx="32" cy="44" rx="28" ry="30" fill="${c}"/><ellipse cx="32" cy="52" rx="16" ry="14" fill="#e8c9a0"/><circle cx="22" cy="32" r="4" fill="#111"/><circle cx="42" cy="32" r="4" fill="#111"/><circle cx="23" cy="31" r="1.3" fill="#fff"/><circle cx="43" cy="31" r="1.3" fill="#fff"/><ellipse cx="32" cy="42" rx="6" ry="4.5" fill="#e2574a"/><path d="M28 50h8" stroke="#6b4a2a" stroke-width="2" stroke-linecap="round"/><rect x="29" y="50" width="6" height="5" rx="1" fill="#fff"/></svg>`
+        const SPIKY = `<svg viewBox="0 0 64 70"><g fill="#3a3f4d">${Array.from({ length: 11 }, (_, i) => { const a = Math.PI * (0.95 + i * 0.11); const x = 32 + Math.cos(a) * 26, y = 46 + Math.sin(a) * 30; return `<path d="M${32 + Math.cos(a) * 18} ${46 + Math.sin(a) * 20} L${x + Math.cos(a) * 10} ${y + Math.sin(a) * 10} L${32 + Math.cos(a + .12) * 18} ${46 + Math.sin(a + .12) * 20}Z"/>` }).join('')}</g><ellipse cx="32" cy="46" rx="22" ry="24" fill="#4a4e5a"/><ellipse cx="32" cy="54" rx="13" ry="11" fill="#9a9890"/><circle cx="24" cy="40" r="3.5" fill="#111"/><circle cx="40" cy="40" r="3.5" fill="#111"/><circle cx="32" cy="50" r="3" fill="#111"/></svg>`
+        const field = $('field'), holes = []
+        let state = 'menu', score, timeLeft, tick, spawnT, best = Number(localStorage.getItem('wm.best.v1') || 0)
+        for (let i = 0; i < 9; i++) {
+          const h = document.createElement('button'); h.className = 'hole'; h.setAttribute('aria-label', 'Hole ' + (i + 1))
+          h.innerHTML = '<div class="mole"></div><div class="lip"></div>'
+          h.addEventListener('pointerdown', e => { e.preventDefault(); whack(i) })
+          field.appendChild(h); holes.push({ el: h, kind: null, timer: 0 })
+        }
+        function start() {
+          score = 0; timeLeft = 30000; state = 'play'
+          holes.forEach(h => { h.kind = null; h.el.className = 'hole'; clearTimeout(h.timer) })
+          $('overlay').classList.add('hidden'); $('score').textContent = 0
+          let lastT = performance.now()
+          clearInterval(tick)
+          tick = setInterval(() => {
+            const now = performance.now(); timeLeft -= now - lastT; lastT = now
+            $('time').textContent = Math.max(0, Math.ceil(timeLeft / 1000))
+            $('tbar').style.width = Math.max(0, timeLeft / 300) + '%'
+            if (timeLeft <= 0) end()
+          }, 100)
+          clearTimeout(spawnT); spawn()
+        }
+        function spawn() {
+          if (state !== 'play') return
+          const progress = 1 - timeLeft / 30000
+          const free = holes.filter(h => !h.kind)
+          const n = progress > .5 && Math.random() < .35 ? 2 : 1
+          for (let k = 0; k < n && free.length; k++) {
+            const h = free.splice(Math.floor(Math.random() * free.length), 1)[0]
+            const r = Math.random()
+            h.kind = r < .12 ? 'gold' : r < .27 && progress > .15 ? 'spiky' : 'mole'
+            h.el.querySelector('.mole').innerHTML = h.kind === 'spiky' ? SPIKY : MOLE(h.kind === 'gold' ? '#e2b54a' : '#8a5a34')
+            h.el.className = 'hole up'
+            const stay = Math.max(520, 1150 - progress * 600) * (h.kind === 'gold' ? .75 : 1)
+            h.timer = setTimeout(() => hide(h), stay)
+          }
+          spawnT = setTimeout(spawn, Math.max(380, 800 - progress * 420) * (0.7 + Math.random() * 0.6))
+        }
+        function hide(h) { h.kind = null; h.el.className = 'hole' }
+        function whack(i) {
+          if (state !== 'play') return
+          const h = holes[i]
+          if (!h.kind || h.el.classList.contains('hit')) return
+          const pts = h.kind === 'gold' ? 3 : h.kind === 'spiky' ? -3 : 1
+          score = Math.max(0, score + pts); $('score').textContent = score
+          const p = document.createElement('div'); p.className = 'pop' + (pts < 0 ? ' bad' : ''); p.textContent = (pts > 0 ? '+' : '') + pts
+          h.el.appendChild(p); setTimeout(() => p.remove(), 600)
+          if (navigator.vibrate) navigator.vibrate(pts < 0 ? 80 : 15)
+          clearTimeout(h.timer); h.el.classList.add('hit')
+          h.timer = setTimeout(() => hide(h), 180)
+        }
+        function end() {
+          state = 'over'; clearInterval(tick); clearTimeout(spawnT)
+          holes.forEach(h => { clearTimeout(h.timer); hide(h) })
+          const nb = score > best; if (nb) { best = score; localStorage.setItem('wm.best.v1', best); $('best').textContent = best }
+          $('oTitle').textContent = "Time's up!"; $('oMsg').textContent = 'You scored ' + score + '.' + (nb ? ' New best!' : ' Best ' + best + '.')
+          $('go').textContent = 'Play again'; $('overlay').classList.remove('hidden'); $('go').focus()
+        }
+        function size() {
+          const st = $('stage').getBoundingClientRect()
+          const h = Math.floor(Math.max(70, Math.min(150, (st.width - 16) / 3.3, (st.height - 16) / 3.3)))
+          field.style.setProperty('--h', h + 'px')
+        }
+        document.addEventListener('keydown', e => {
+          if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
+          const map = { '7': 0, '8': 1, '9': 2, '4': 3, '5': 4, '6': 5, '1': 6, '2': 7, '3': 8 }
+          if (e.key in map) { whack(map[e.key]); e.preventDefault() }
+          else if (e.key === 'Enter' && state !== 'play' && document.activeElement !== $('go')) start()
+        })
+        $('go').addEventListener('click', start)
+        $('newBtn').addEventListener('click', start)
+        document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') end() })
+        $('best').textContent = best
+        addEventListener('resize', size); size()
+      })()
+    </script>
+    <script src="/feedback.js" defer></script>
+  </body>
+</html>

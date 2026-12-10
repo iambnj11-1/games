@@ -1,6 +1,6 @@
 // Builds the whole games site into dist/ (what Cloudflare serves).
 //
-//   Root files (index.html, 404.html, _headers, robots.txt)  -> dist/
+//   Root files (index.html, 404.html, _headers, robots.txt, feedback.js)  -> dist/
 //   A game folder with no package.json (plain HTML)           -> dist/<folder>/
 //   A game folder with a package.json (built game)            -> npm ci + npm run build
 //                                                               inside it, then its own
@@ -14,7 +14,7 @@ import { join } from 'node:path'
 
 const root = new URL('..', import.meta.url).pathname
 const out = join(root, 'dist')
-const ROOT_FILES = ['index.html', '404.html', '_headers', 'robots.txt']
+const ROOT_FILES = ['index.html', '404.html', '_headers', 'robots.txt', 'feedback.js']
 const SKIP = new Set(['dist', 'scripts', 'worker', 'node_modules', '.git', '.github', '.wrangler'])
 
 rmSync(out, { recursive: true, force: true })

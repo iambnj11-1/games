@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0c10" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/concretekings/favicon.svg" />
+    <title>Solitaire · Games by B</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0b0c10; --panel: #15171d; --line: #2a2d36; --text: #ece9e2; --muted: #9a9890; --gold: #e2b54a; --good: #7bd389; --bad: #e2574a; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+      body {
+        background: radial-gradient(1200px 600px at 50% -10%, #1d1f27 0%, var(--bg) 60%) fixed;
+        color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex; flex-direction: column; align-items: center; height: 100dvh;
+        padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+        user-select: none; -webkit-user-select: none;
+      }
+      header { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .back { color: var(--muted); text-decoration: none; font-size: .9rem; padding: 6px 0; white-space: nowrap; }
+      .back:hover, .back:focus-visible { color: var(--gold); }
+      h1 { font: 700 clamp(1.1rem, 5.5vw, 1.6rem)/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .03em; text-transform: uppercase; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .bar { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+      .stats { display: flex; gap: 14px; font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); }
+      .stats b { color: var(--text); }
+      .seg { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+      .seg button { appearance: none; border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; }
+      .seg button[aria-pressed="true"] { background: var(--gold); color: #17130a; }
+      .seg button:focus-visible { outline: 2px solid var(--text); }
+      .ghost { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 14px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+      .ghost:hover, .ghost:focus-visible, .ghost[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); outline: none; }
+      .stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; display: grid; place-items: center; }
+      .overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgba(11,12,16,.55); z-index: 5; }
+      .panel { background: rgba(21,23,29,.96); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; max-width: 300px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+      .panel h2 { margin: 0 0 6px; font: 700 1.6rem/1.1 Impact, "Arial Narrow Bold", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+      .panel p { margin: 0 0 14px; color: var(--muted); font-size: .92rem; }
+      .btn { appearance: none; border: 0; background: var(--gold); color: #17130a; font: 700 1rem/1 system-ui, sans-serif; padding: 12px 22px; border-radius: 999px; cursor: pointer; }
+      .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+      .hidden { display: none !important; }
+      .status { min-height: 1.4em; color: var(--muted); font-size: .95rem; text-align: center; margin: 8px 0 0; }
+      .stage { place-items: start center; }
+      .table { position: relative; width: var(--tw); height: 100%; touch-action: manipulation; }
+      .slot { position: absolute; width: var(--cw); height: var(--ch); border: 2px dashed #2f333f; border-radius: 6px; display: grid; place-items: center; color: #3a3f4d; font: 700 calc(var(--cw) * .45)/1 system-ui, sans-serif; cursor: pointer; }
+      .card { position: absolute; width: var(--cw); height: var(--ch); border-radius: 6px; background: #f6f2e8; border: 1px solid #c9c2b0; box-shadow: 0 1px 2px rgba(0,0,0,.4); color: #1c1e24; font: 700 calc(var(--cw) * .3)/1 system-ui, sans-serif; cursor: pointer; transition: left .16s ease, top .16s ease; padding: 0; text-align: left; }
+      .card.red { color: #c9402f; }
+      .card .ix { position: absolute; left: 3px; top: 3px; display: flex; gap: 1px; align-items: baseline; letter-spacing: -.03em; }
+      .card .ix i { font-style: normal; font-size: .85em; }
+      .card .big { position: absolute; right: 4px; bottom: 2px; font-size: calc(var(--cw) * .5); line-height: 1; opacity: .9; }
+      .card.down { background: repeating-linear-gradient(45deg, #1f4fb8 0 4px, #2a5cc9 4px 8px); border: 2px solid #f6f2e8; cursor: default; }
+      .card.down * { display: none; }
+      .card.shake { animation: shake .3s; }
+      .card.hint { box-shadow: 0 0 0 3px var(--gold); }
+      .card:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; z-index: 999 !important; }
+      @keyframes shake { 25%, 75% { transform: translateX(-4px); } 50% { transform: translateX(4px); } }
+      @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="back" href="/">&larr; Games</a>
+      <h1>Solitaire</h1>
+      <button class="ghost" id="newBtn">New game</button>
+    </header>
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Draw">
+        <button data-draw="1">Draw 1</button>
+        <button data-draw="3">Draw 3</button>
+      </div>
+      <div class="stats"><span>Moves <b id="moves">0</b></span><span>Wins <b id="wins">0</b></span><button class="ghost" id="undoBtn">Undo</button></div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="table" id="table"></div>
+      <div class="overlay hidden" id="overlay">
+        <div class="panel"><h2 id="oTitle">You win!</h2><p id="oMsg"></p><button class="btn" id="again">Deal again</button></div>
+      </div>
+    </div>
+    <p class="status" id="status">Tap a card to move it. Tap the deck to draw.</p>
+    <script>
+      (() => {
+        const $ = id => document.getElementById(id)
+        const SUITS = ['♠', '♥', '♦', '♣'], RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K']
+        const table = $('table'), statusEl = $('status')
+        const drawBtns = [...document.querySelectorAll('[data-draw]')]
+        let draw = localStorage.getItem('sol.draw') === '3' ? 3 : 1
+        let wins = Number(localStorage.getItem('sol.wins.v1') || 0)
+        // Card: { s: 0-3, r: 1-13, up: bool, id }
+        let stock, waste, found, tab, moves, history, over, els = {}, cw = 46, chh = 64, gap = 6, autoT
+        const red = c => c.s === 1 || c.s === 2
+        const snap = () => JSON.stringify({ stock, waste, found, tab, moves })
+        function load(s) { const o = JSON.parse(s); stock = o.stock; waste = o.waste; found = o.found; tab = o.tab; moves = o.moves }
+
+        function deal() {
+          const deck = []
+          for (let s = 0; s < 4; s++) for (let r = 1; r <= 13; r++) deck.push({ s, r, up: false, id: s * 13 + r })
+          for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]] }
+          tab = Array.from({ length: 7 }, (_, i) => { const col = deck.splice(0, i + 1); col[col.length - 1].up = true; return col })
+          stock = deck; waste = []; found = [[], [], [], []]; moves = 0; history = []; over = false
+          $('overlay').classList.add('hidden'); clearTimeout(autoT)
+          drawBtns.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.draw) === draw)))
+          save(); render()
+        }
+        function save() { localStorage.setItem('sol.save.v1', JSON.stringify({ g: snap(), draw })) }
+        function push() { history.push(snap()); if (history.length > 200) history.shift() }
+
+        function canFound(c) { const f = found[c.s]; return f.length ? f[f.length - 1].r === c.r - 1 : c.r === 1 }
+        function canTab(c, col) { const t = tab[col]; if (!t.length) return c.r === 13; const top = t[t.length - 1]; return top.up && top.r === c.r + 1 && red(top) !== red(c) }
+
+        function tapStock() {
+          if (over) return
+          push()
+          if (!stock.length) { if (!waste.length) { history.pop(); return } stock = waste.reverse().map(c => ({ ...c, up: false })); waste = [] }
+          else for (let k = 0; k < draw && stock.length; k++) { const c = stock.pop(); c.up = true; waste.push(c) }
+          moves++; after()
+        }
+        function where(id) {
+          if (waste.length && waste[waste.length - 1].id === id) return { from: 'waste' }
+          for (let s = 0; s < 4; s++) if (found[s].length && found[s][found[s].length - 1].id === id) return { from: 'found', s }
+          for (let col = 0; col < 7; col++) { const i = tab[col].findIndex(c => c.id === id); if (i >= 0) return { from: 'tab', col, i } }
+          return null
+        }
+        function tapCard(id) {
+          if (over) return
+          const w = where(id); if (!w) return shake(id)
+          if (w.from === 'waste') {
+            const c = waste[waste.length - 1]
+            if (canFound(c)) return mv(() => { found[c.s].push(waste.pop()) })
+            const col = bestCol(c, -1); if (col >= 0) return mv(() => { tab[col].push(waste.pop()) })
+            return shake(id)
+          }
+          if (w.from === 'found') {
+            const c = found[w.s][found[w.s].length - 1]
+            const col = bestCol(c, -1); if (col >= 0) return mv(() => { tab[col].push(found[w.s].pop()) })
+            return shake(id)
+          }
+          const t = tab[w.col], c = t[w.i]
+          if (!c.up) return
+          if (w.i === t.length - 1 && canFound(c)) return mv(() => { found[c.s].push(t.pop()); flip(w.col) })
+          const col = bestCol(c, w.col)
+          // Don't shuffle a king from one empty column to another.
+          if (col >= 0 && !(c.r === 13 && w.i === 0 && !tab[col].length)) return mv(() => { tab[col].push(...t.splice(w.i)); flip(w.col) })
+          shake(id)
+        }
+        function bestCol(c, skip) {
+          let empty = -1
+          for (let k = 0; k < 7; k++) { if (k === skip) continue; if (canTab(c, k)) { if (tab[k].length) return k; if (empty < 0) empty = k } }
+          return empty
+        }
+        function flip(col) { const t = tab[col]; if (t.length && !t[t.length - 1].up) t[t.length - 1].up = true }
+        function mv(fn) { push(); fn(); moves++; after() }
+        function after() {
+          save(); render()
+          if (found.every(f => f.length === 13)) return win()
+          if (!stock.length && !waste.length && tab.every(t => t.every(c => c.up))) autoFinish()
+        }
+        function autoFinish() {
+          statusEl.textContent = 'Finishing…'
+          autoT = setTimeout(() => {
+            for (let col = 0; col < 7; col++) { const t = tab[col]; if (t.length && canFound(t[t.length - 1])) { const c = t.pop(); found[c.s].push(c); moves++; render(); return after() } }
+          }, 90)
+        }
+        function win() {
+          over = true; wins++; localStorage.setItem('sol.wins.v1', wins); $('wins').textContent = wins
+          localStorage.removeItem('sol.save.v1')
+          $('oMsg').textContent = 'Solved in ' + moves + ' moves.'
+          setTimeout(() => { $('overlay').classList.remove('hidden'); $('again').focus() }, 400)
+        }
+        function undo() { if (!history.length || over) return; clearTimeout(autoT); load(history.pop()); save(); render() }
+        function shake(id) {
+          const e = els[id]; if (!e) return
+          e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake')
+          statusEl.textContent = 'No move for that card.'
+        }
+
+        function cardEl(c) {
+          let e = els[c.id]
+          if (!e) {
+            e = document.createElement('button'); e.className = 'card'
+            const sym = SUITS[c.s], rk = RANKS[c.r - 1]
+            e.innerHTML = `<span class="ix">${rk}<i>${sym}</i></span><span class="big">${sym}</span>`
+            if (c.s === 1 || c.s === 2) e.classList.add('red')
+            e.addEventListener('click', () => stock.some(x => x.id === c.id) ? tapStock() : tapCard(c.id))
+            table.appendChild(e); els[c.id] = e
+          }
+          return e
+        }
+        function place(c, x, y, z) {
+          const e = cardEl(c)
+          e.classList.toggle('down', !c.up); e.disabled = !c.up
+          e.style.left = x + 'px'; e.style.top = y + 'px'; e.style.zIndex = z
+          e.setAttribute('aria-label', c.up ? RANKS[c.r - 1] + ' of ' + ['spades', 'hearts', 'diamonds', 'clubs'][c.s] : 'Face-down card')
+        }
+        let slots = []
+        function render() {
+          const colX = k => k * (cw + gap)
+          // Slots: stock, 4 foundations, 7 tableau columns.
+          if (!slots.length) {
+            const mk = (txt, fn) => { const s = document.createElement('div'); s.className = 'slot'; s.textContent = txt; if (fn) s.addEventListener('click', fn); table.appendChild(s); slots.push(s); return s }
+            mk('↻', tapStock); SUITS.forEach(x => mk(x)); for (let k = 0; k < 7; k++) mk('K')
+          }
+          slots[0].style.left = colX(0) + 'px'; slots[0].style.top = 0
+          for (let s = 0; s < 4; s++) { slots[1 + s].style.left = colX(3 + s) + 'px'; slots[1 + s].style.top = 0 }
+          const ty = chh + 12
+          for (let k = 0; k < 7; k++) { slots[5 + k].style.left = colX(k) + 'px'; slots[5 + k].style.top = ty + 'px' }
+          stock.forEach((c, i) => place(c, colX(0), 0, i + 1))
+          const wv = waste.slice(-3), wOff = Math.round(cw * 0.28)
+          waste.forEach((c, i) => { const vi = i - (waste.length - wv.length); place(c, colX(1) + (draw === 3 ? Math.max(0, vi) * wOff : 0), 0, 100 + i); els[c.id].disabled = i !== waste.length - 1 })
+          found.forEach((f, s) => f.forEach((c, i) => place(c, colX(3 + s), 0, 200 + i)))
+          const avail = table.clientHeight - ty - chh - 4
+          tab.forEach((t, k) => {
+            const nDown = t.filter(c => !c.up).length, nUp = t.length - nDown
+            let dOff = chh * 0.16, uOff = chh * 0.3
+            const need = nDown * dOff + Math.max(0, nUp - 1) * uOff
+            if (need > avail && need > 0) { const f = avail / need; dOff *= f; uOff *= f }
+            let y = ty
+            t.forEach((c, i) => { place(c, colX(k), y, 300 + i); y += c.up ? uOff : dOff })
+          })
+          // Stock slot shows recycle only when empty.
+          slots[0].style.visibility = stock.length ? 'hidden' : 'visible'
+          slots[0].style.zIndex = 0
+          if (stock.length) els[stock[stock.length - 1].id].disabled = false
+          $('moves').textContent = moves; $('undoBtn').disabled = !history.length
+          if (!over) statusEl.textContent = 'Tap a card to move it. Tap the deck to draw.'
+        }
+        function size() {
+          const st = $('stage').getBoundingClientRect()
+          gap = st.width < 420 ? 4 : 8
+          cw = Math.floor(Math.max(38, Math.min(84, (Math.min(st.width, 640) - 6 * gap) / 7)))
+          chh = Math.round(cw * 1.4)
+          table.style.setProperty('--cw', cw + 'px'); table.style.setProperty('--ch', chh + 'px')
+          table.style.setProperty('--tw', (cw * 7 + gap * 6) + 'px')
+          render()
+        }
+        drawBtns.forEach(x => x.addEventListener('click', () => { draw = Number(x.dataset.draw); localStorage.setItem('sol.draw', String(draw)); deal() }))
+        $('newBtn').addEventListener('click', deal); $('again').addEventListener('click', deal); $('undoBtn').addEventListener('click', undo)
+        document.addEventListener('keydown', e => {
+          if (e.metaKey || e.ctrlKey || e.altKey) return
+          if (e.key === 'u' || e.key === 'U') undo()
+          else if (e.key === 'd' || e.key === 'D' || e.key === ' ') { tapStock(); e.preventDefault() }
+        })
+        $('wins').textContent = wins
+        let saved = null; try { saved = JSON.parse(localStorage.getItem('sol.save.v1')) } catch {}
+        if (saved && saved.g) { draw = saved.draw === 3 ? 3 : 1; load(saved.g); history = []; over = false; drawBtns.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.draw) === draw))) }
+        else deal()
+        addEventListener('resize', size); size()
+      })()
+    </script>
+    <script src="/feedback.js" defer></script>
+  </body>
+</html>

@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0c10" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/concretekings/favicon.svg" />
+    <title>Blackjack · Games by B</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0b0c10; --panel: #15171d; --line: #2a2d36; --text: #ece9e2; --muted: #9a9890; --gold: #e2b54a; --good: #7bd389; --bad: #e2574a; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+      body {
+        background: radial-gradient(1200px 600px at 50% -10%, #1d1f27 0%, var(--bg) 60%) fixed;
+        color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex; flex-direction: column; align-items: center; height: 100dvh;
+        padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+        user-select: none; -webkit-user-select: none;
+      }
+      header { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .back { color: var(--muted); text-decoration: none; font-size: .9rem; padding: 6px 0; white-space: nowrap; }
+      .back:hover, .back:focus-visible { color: var(--gold); }
+      h1 { font: 700 clamp(1.1rem, 5.5vw, 1.6rem)/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .03em; text-transform: uppercase; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .bar { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+      .stats { display: flex; gap: 14px; font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); }
+      .stats b { color: var(--text); }
+      .seg { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+      .seg button { appearance: none; border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; }
+      .seg button[aria-pressed="true"] { background: var(--gold); color: #17130a; }
+      .seg button:focus-visible { outline: 2px solid var(--text); }
+      .ghost { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 14px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+      .ghost:hover, .ghost:focus-visible, .ghost[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); outline: none; }
+      .stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; display: grid; place-items: center; }
+      .overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgba(11,12,16,.55); z-index: 5; }
+      .panel { background: rgba(21,23,29,.96); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; max-width: 300px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+      .panel h2 { margin: 0 0 6px; font: 700 1.6rem/1.1 Impact, "Arial Narrow Bold", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+      .panel p { margin: 0 0 14px; color: var(--muted); font-size: .92rem; }
+      .btn { appearance: none; border: 0; background: var(--gold); color: #17130a; font: 700 1rem/1 system-ui, sans-serif; padding: 12px 22px; border-radius: 999px; cursor: pointer; }
+      .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+      .hidden { display: none !important; }
+      .status { min-height: 1.4em; color: var(--muted); font-size: .95rem; text-align: center; margin: 8px 0 0; }
+      .stage { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; background: radial-gradient(ellipse at 50% 40%, #1d5a3a, #0f3523 70%); border-radius: 16px; padding: 10px 8px; max-width: 560px; border: 2px solid #2a1d10; }
+      .hand { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: calc(var(--ch) + 22px); }
+      .lbl { font: 700 .8rem/1 system-ui, sans-serif; color: #cfe6d6; letter-spacing: .06em; text-transform: uppercase; }
+      .lbl b { color: #fff; background: rgba(0,0,0,.35); padding: 2px 7px; border-radius: 999px; margin-left: 4px; }
+      .cards { display: flex; }
+      .card { width: var(--cw); height: var(--ch); border-radius: 7px; background: #f6f2e8; border: 1px solid #c9c2b0; box-shadow: 0 2px 4px rgba(0,0,0,.4); color: #1c1e24; position: relative; font: 700 calc(var(--cw) * .3)/1 system-ui, sans-serif; animation: deal .25s ease-out; }
+      .card + .card { margin-left: calc(var(--cw) * -.45); }
+      .card.red { color: #c9402f; }
+      .card .ix { position: absolute; left: 4px; top: 4px; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+      .card .big { position: absolute; right: 6px; bottom: 4px; font-size: calc(var(--cw) * .55); }
+      .card.down { background: repeating-linear-gradient(45deg, #8a2a1e 0 5px, #a8362b 5px 10px); border: 3px solid #f6f2e8; }
+      .card.down * { display: none; }
+      .msg { min-height: 1.6em; font: 800 1.15rem/1.3 system-ui, sans-serif; color: #fff; text-align: center; text-shadow: 0 1px 2px #000; }
+      .msg.win { color: #ffd86b; } .msg.lose { color: #ff9a8a; }
+      .controls { width: 100%; max-width: 560px; display: grid; gap: 8px; margin-top: 8px; }
+      .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+      .chip { appearance: none; width: 54px; height: 54px; border-radius: 50%; border: 4px dashed rgba(255,255,255,.8); font: 800 .95rem/1 system-ui, sans-serif; color: #fff; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,.4); }
+      .chip[data-v="10"] { background: #3f7fe0; } .chip[data-v="25"] { background: #3fae5a; } .chip[data-v="100"] { background: #1c1e24; } .chip[data-v="500"] { background: #a86fd9; }
+      .chip:disabled { opacity: .35; cursor: default; }
+      .act { appearance: none; flex: 1 1 0; max-width: 130px; height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 700 1rem/1 system-ui, sans-serif; cursor: pointer; }
+      .act.main { background: var(--gold); color: #17130a; border-color: var(--gold); }
+      .act:disabled { opacity: .35; cursor: default; }
+      .act:focus-visible, .chip:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+      .note { font-size: .72rem; color: var(--muted); text-align: center; margin: 4px 0 0; }
+      @keyframes deal { from { transform: translateY(-30px); opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) { .card { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="back" href="/">&larr; Games</a>
+      <h1>Blackjack</h1>
+      <button class="ghost" id="refill">Reset chips</button>
+    </header>
+    <div class="bar">
+      <div class="stats"><span>Chips <b id="bank">1000</b></span><span>Bet <b id="bet">0</b></span></div>
+      <div class="stats"><span>Most chips <b id="peak">1000</b></span></div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="hand"><div class="lbl">Dealer <b id="dv">0</b></div><div class="cards" id="dealer"></div></div>
+      <div class="msg" id="msg" aria-live="polite">Place your bet</div>
+      <div class="hand"><div class="lbl">You <b id="pv">0</b></div><div class="cards" id="player"></div></div>
+    </div>
+    <div class="controls">
+      <div class="row" id="betRow">
+        <button class="chip" data-v="10">10</button><button class="chip" data-v="25">25</button><button class="chip" data-v="100">100</button><button class="chip" data-v="500">500</button>
+      </div>
+      <div class="row">
+        <button class="act" id="clearBtn">Clear</button>
+        <button class="act main" id="dealBtn">Deal</button>
+        <button class="act" id="hitBtn">Hit</button>
+        <button class="act main" id="standBtn">Stand</button>
+        <button class="act" id="dblBtn">Double</button>
+      </div>
+      <p class="note">Play chips only. No real money, nothing to buy or win. Blackjack pays 3 to 2, dealer stands on 17.</p>
+    </div>
+    <script>
+      (() => {
+        const $ = id => document.getElementById(id)
+        const SUITS = ['♠', '♥', '♦', '♣'], RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K']
+        let shoe = [], dealer = [], player = [], bet = 0, lastBet = 25, phase = 'bet', busy = false
+        let bank = Number(localStorage.getItem('bj.bank.v1') ?? 1000); if (!(bank >= 0)) bank = 1000
+        let peak = Number(localStorage.getItem('bj.peak.v1') || 1000)
+        function newShoe() { shoe = []; for (let d = 0; d < 6; d++) for (let s = 0; s < 4; s++) for (let r = 1; r <= 13; r++) shoe.push({ s, r }); for (let i = shoe.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [shoe[i], shoe[j]] = [shoe[j], shoe[i]] } }
+        function draw(up = true) { if (shoe.length < 78) newShoe(); return { ...shoe.pop(), up } }
+        function value(h) { let t = 0, aces = 0; for (const c of h) { if (!c.up) continue; t += Math.min(10, c.r); if (c.r === 1) aces++ } let soft = false; if (aces && t + 10 <= 21) { t += 10; soft = true } return { t, soft } }
+        const isBJ = h => h.length === 2 && value(h.map(c => ({ ...c, up: true }))).t === 21
+        function save() { localStorage.setItem('bj.bank.v1', bank); if (bank > peak) { peak = bank; localStorage.setItem('bj.peak.v1', peak) } }
+
+        function cardHTML(c) {
+          if (!c.up) return '<div class="card down"></div>'
+          const rk = RANKS[c.r - 1], s = SUITS[c.s]
+          return `<div class="card${c.s === 1 || c.s === 2 ? ' red' : ''}" aria-label="${rk} of ${['spades', 'hearts', 'diamonds', 'clubs'][c.s]}"><span class="ix">${rk}<span>${s}</span></span><span class="big">${s}</span></div>`
+        }
+        function renderHand(el, h) {
+          const have = el.children.length
+          if (have > h.length) el.innerHTML = ''
+          ;[...el.children].forEach((e, i) => { if (h[i] && (e.classList.contains('down') !== !h[i].up)) e.outerHTML = cardHTML(h[i]) })
+          for (let i = el.children.length; i < h.length; i++) el.insertAdjacentHTML('beforeend', cardHTML(h[i]))
+        }
+        function ui() {
+          $('bank').textContent = bank; $('bet').textContent = bet; $('peak').textContent = peak
+          renderHand($('dealer'), dealer); renderHand($('player'), player)
+          const dv = value(dealer), pv = value(player)
+          $('dv').textContent = dealer.length ? dv.t : 0
+          $('pv').textContent = player.length ? (pv.soft && pv.t < 21 ? (pv.t - 10) + '/' + pv.t : pv.t) : 0
+          const betting = phase === 'bet' || phase === 'done'
+          document.querySelectorAll('.chip').forEach(c => c.disabled = !betting || busy || Number(c.dataset.v) > bank - (phase === 'done' ? 0 : bet))
+          $('clearBtn').disabled = !betting || busy || (phase === 'bet' && !bet)
+          $('dealBtn').disabled = !betting || busy || (phase === 'bet' ? !bet : Math.min(lastBet, bank) <= 0)
+          $('dealBtn').textContent = phase === 'done' ? 'Deal ' + Math.min(lastBet, bank) : 'Deal'
+          $('hitBtn').disabled = phase !== 'play' || busy
+          $('standBtn').disabled = phase !== 'play' || busy
+          $('dblBtn').disabled = phase !== 'play' || busy || player.length !== 2 || bank < bet
+          $('refill').style.visibility = bank >= 10 || phase === 'play' ? 'hidden' : 'visible'
+        }
+        function msg(t, cls = '') { const m = $('msg'); m.textContent = t; m.className = 'msg ' + cls }
+        const wait = ms => new Promise(r => setTimeout(r, ms))
+
+        function addChip(v) {
+          if (phase === 'done') { dealer = []; player = []; bet = 0; phase = 'bet'; msg('Place your bet') }
+          if (v > bank - bet) return
+          bet += v; ui()
+        }
+        async function deal() {
+          if (phase === 'done') { const b = Math.min(lastBet, bank); dealer = []; player = []; bet = b; phase = 'bet' }
+          if (!bet || bet > bank) return
+          bank -= bet; lastBet = bet; save(); phase = 'deal'; busy = true; msg('')
+          dealer = []; player = []; $('dealer').innerHTML = ''; $('player').innerHTML = ''; ui()
+          for (const [h, up] of [[player, true], [dealer, true], [player, true], [dealer, false]]) { h.push(draw(up)); ui(); await wait(260) }
+          busy = false
+          const pBJ = isBJ(player), dBJ = isBJ(dealer)
+          if (pBJ || dBJ) { dealer[1].up = true; ui(); return settle() }
+          phase = 'play'; msg('Hit or stand?'); ui(); $('standBtn').focus()
+        }
+        async function hit() {
+          if (phase !== 'play' || busy) return
+          player.push(draw()); ui()
+          const v = value(player).t
+          if (v > 21) { phase = 'dealer'; dealer[1].up = true; ui(); return settle() }
+          if (v === 21) return stand()
+        }
+        async function dbl() {
+          if (phase !== 'play' || player.length !== 2 || bank < bet) return
+          bank -= bet; bet *= 2; save(); player.push(draw()); ui()
+          if (value(player).t > 21) { phase = 'dealer'; dealer[1].up = true; ui(); return settle() }
+          return stand()
+        }
+        async function stand() {
+          if (phase !== 'play') return
+          phase = 'dealer'; busy = true
+          dealer[1].up = true; ui(); await wait(450)
+          while (value(dealer).t < 17) { dealer.push(draw()); ui(); await wait(450) }
+          busy = false; settle()
+        }
+        function settle() {
+          const p = value(player.map(c => ({ ...c, up: true }))).t, d = value(dealer.map(c => ({ ...c, up: true }))).t
+          const pBJ = isBJ(player), dBJ = isBJ(dealer)
+          let pay = 0, text, cls
+          if (pBJ && !dBJ) { pay = bet + Math.floor(bet * 1.5); text = 'Blackjack! +' + Math.floor(bet * 1.5); cls = 'win' }
+          else if (dBJ && !pBJ) { text = 'Dealer has blackjack'; cls = 'lose' }
+          else if (p > 21) { text = 'Bust! −' + bet; cls = 'lose' }
+          else if (d > 21) { pay = bet * 2; text = 'Dealer busts! +' + bet; cls = 'win' }
+          else if (p > d) { pay = bet * 2; text = 'You win! +' + bet; cls = 'win' }
+          else if (p < d) { text = 'Dealer wins −' + bet; cls = 'lose' }
+          else { pay = bet; text = 'Push. Bet returned.' }
+          bank += pay; save(); phase = 'done'; msg(text, cls)
+          if (bank < 10) msg(text + ' Out of chips. Tap Reset chips.', cls)
+          ui(); $('dealBtn').disabled || $('dealBtn').focus()
+        }
+        function clear() { if (phase === 'done') { dealer = []; player = []; phase = 'bet'; msg('Place your bet') } bet = 0; ui() }
+        function refill() { if (phase === 'play' || busy) return; bank = 1000; save(); bet = 0; dealer = []; player = []; phase = 'bet'; msg('Fresh stack of 1000 play chips'); ui() }
+        function size() {
+          const st = $('stage').getBoundingClientRect()
+          const cw = Math.floor(Math.max(44, Math.min(80, st.width / 6.2, (st.height - 80) / 2 / 1.4 - 16)))
+          document.body.style.setProperty('--cw', cw + 'px'); document.body.style.setProperty('--ch', Math.round(cw * 1.4) + 'px')
+        }
+        document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => addChip(Number(c.dataset.v))))
+        $('dealBtn').addEventListener('click', deal); $('hitBtn').addEventListener('click', hit); $('standBtn').addEventListener('click', stand)
+        $('dblBtn').addEventListener('click', dbl); $('clearBtn').addEventListener('click', clear); $('refill').addEventListener('click', refill)
+        document.addEventListener('keydown', e => {
+          if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
+          const k = e.key.toLowerCase()
+          if (k === 'h') hit(); else if (k === 's') stand(); else if (k === 'd') { phase === 'play' ? dbl() : deal() }
+          else if (e.key === 'Enter' && (phase === 'bet' || phase === 'done') && document.activeElement.tagName !== 'BUTTON') deal()
+        })
+        newShoe(); addEventListener('resize', size); size(); ui()
+      })()
+    </script>
+    <script src="/feedback.js" defer></script>
+  </body>
+</html>
