@@ -6,6 +6,7 @@ All of B's browser games, served at **https://games.bnjcs.xyz**. Each game lives
 | --- | --- | --- |
 | `concrete-kings/` | `/concretekings/` | Street-noir deckbuilder (React + Vite project) |
 | `south-cannon-kings/` | `/southcannonkings/` | Turn-based squad tactics on a grid (React + Vite project) |
+| `lantern-guard/` | `/lantern-guard/` | Squad action with swords, bows and magic (`index.html` + `game.js`, no build) |
 | `snake/` | `/snake/` | Snake, one HTML file |
 | `memory/` | `/memory/` | Memory card matching, one HTML file |
 | `dominoes/` | `/dominoes/` | Dominoes vs the computer, one HTML file |
@@ -47,6 +48,12 @@ Concrete Kings on its own: `cd concrete-kings && npm install && npm run dev`. It
 - Saves: `sck.campaign.v1` (current campaign, saved after every move) and `sck.memorial.v1` (fallen crew, kept across campaigns).
 - Art is stand-in for now: crew, recruit and enemy portraits borrowed from Concrete Kings, op pictures from the old South Cannon Kings repo. To use real recruit art, replace the files in `public/art/recruits/` (muscle1, muscle2, shooter1, shooter2, runner1, runner2, fixer1, fixer2 .webp, square).
 - Release 2 added: hiring recruits by class, squad picking (3 per op), class skills (Charge, Aim, Sprint, Patch), overwatch, ranks from takedowns, and hurt crew sitting out days. Saves from release 1 are upgraded when loaded.
+
+## Lantern Guard (squad action, no guns)
+- Folder `lantern-guard/`: `index.html` (page and menus) and `game.js` (everything else). No build step, it is copied as is.
+- All numbers are at the top of `game.js`: `HEROES` (knight, ranger, mage), `FOES` (enemies and the 2 bosses), `MISSIONS` (waves per mission) and `UPS` (camp upgrades).
+- Save: `lg.save.v1` (unlocked missions, embers, upgrades, sound and auto-aim settings).
+- Controls: keyboard + mouse, gamepad, or touch (left side moves, right side aims, buttons for Special and Swap).
 
 ## Who's the Rat? (online game)
 - Page: `whos-the-rat/` (`index.html`, `style.css`, `game.js`). Map, rooms, chores and rules numbers: `whos-the-rat/shared.js` (used by both the page and the server).
