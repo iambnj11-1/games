@@ -212,7 +212,7 @@ export default function Battle({ battle, onChange, onFinish, onHelp, onExit }) {
           <div className="eyebrow">OP: {mission.name} · TURN {b.turn}</div>
           <div className="b-obj"><Icon name="target" /> Take them all out {enemiesTotal - enemiesLeft}/{enemiesTotal}</div>
         </div>
-        <button className="icon-btn" aria-label="Menu" onClick={() => setMenu(true)}><Icon name="menu" /></button>
+        <button className="icon-btn" id="battleMenuBtn" aria-label="Menu" onClick={() => setMenu(true)}><Icon name="menu" /></button>
       </header>
 
       <div className="b-map" ref={wrapRef} onClick={e => { if (e.target === e.currentTarget) { setPreview(null); setTargetId(null) } }}>
@@ -221,10 +221,10 @@ export default function Battle({ battle, onChange, onFinish, onHelp, onExit }) {
             <div key={`${o.x},${o.y}`} className={`obj ${TILE_NAMES[o.t]}`} style={{ left: o.x * cell, top: o.y * cell }} />
           ))}
           {[...opts.near.values()].map(n => (
-            <div key={`n${n.x},${n.y}`} className="tile near" style={{ left: n.x * cell, top: n.y * cell }} onClick={() => tapTile(n.x, n.y)} />
+            <div key={`n${n.x},${n.y}`} className="tile near" data-pad-item style={{ left: n.x * cell, top: n.y * cell }} onClick={() => tapTile(n.x, n.y)} />
           ))}
           {[...opts.far.values()].map(n => (
-            <div key={`f${n.x},${n.y}`} className="tile far" style={{ left: n.x * cell, top: n.y * cell }} onClick={() => tapTile(n.x, n.y)} />
+            <div key={`f${n.x},${n.y}`} className="tile far" data-pad-item style={{ left: n.x * cell, top: n.y * cell }} onClick={() => tapTile(n.x, n.y)} />
           ))}
           {previewPath && (
             <svg className="path" width={W} height={H}>
@@ -232,7 +232,7 @@ export default function Battle({ battle, onChange, onFinish, onHelp, onExit }) {
             </svg>
           )}
           {preview && (
-            <div className={`tile pick ${previewDash ? 'dash' : ''}`} style={{ left: preview.x * cell, top: preview.y * cell }} onClick={() => tapTile(preview.x, preview.y)}>
+            <div className={`tile pick ${previewDash ? 'dash' : ''}`} data-pad-item data-pad-default style={{ left: preview.x * cell, top: preview.y * cell }} onClick={() => tapTile(preview.x, preview.y)}>
               {previewCover.map(c => <span key={c.side} className={`shield ${c.side} ${c.kind}`}><Icon name="shield" /></span>)}
               <span className="go">{previewDash ? 'DASH' : 'GO'}</span>
             </div>
@@ -249,6 +249,7 @@ export default function Battle({ battle, onChange, onFinish, onHelp, onExit }) {
               <button key={u.id}
                 className={`token ${u.side} ${u.id === sel ? 'sel' : ''} ${u.id === targetId ? 'targeted' : ''} ${u.boss ? 'boss' : ''} ${u.side === 'crew' && u.ap <= 0 && b.phase === 'crew' ? 'spent' : ''}`}
                 style={{ left: p.x * cell, top: p.y * cell }}
+                data-pad-default={u.id === sel && !preview ? '' : undefined}
                 onClick={() => tapUnit(u)} aria-label={`${u.name}, ${u.hp} health`}>
                 <img src={u.pic} alt="" draggable="false" />
                 <Hp hp={u.hp} max={u.maxHp} />
@@ -329,7 +330,7 @@ export default function Battle({ battle, onChange, onFinish, onHelp, onExit }) {
           <div className="panel" onClick={e => e.stopPropagation()}>
             <h2>Paused</h2>
             <p className="muted">Your battle is saved after every move.</p>
-            <button className="btn primary" onClick={() => setMenu(false)}>Back to the fight</button>
+            <button className="btn primary" data-pad-back onClick={() => setMenu(false)}>Back to the fight</button>
             <button className="btn" onClick={onHelp}>How to play</button>
             <button className="btn" disabled={busy || b.phase !== 'crew'} onClick={() => { setMenu(false); onFinish({ ...b, phase: 'fled' }) }}>Retreat (no pay, crew lives)</button>
             <button className="btn" onClick={onExit}>Save and quit</button>
