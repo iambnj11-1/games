@@ -23,7 +23,7 @@
       .back:hover, .back:focus-visible { color: var(--gold); }
       h1 { font: 700 clamp(1.1rem, 5.5vw, 1.6rem)/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .03em; text-transform: uppercase; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
       .bar { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
-      .stats { display: flex; gap: 14px; font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); }
+      .stats { display: flex; gap: 14px; align-items: center; font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); }
       .stats b { color: var(--text); }
       .seg { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
       .seg button { appearance: none; border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; }
@@ -71,7 +71,7 @@
     </header>
     <div class="bar">
       <div class="stats"><span>Shots <b id="shots">0</b></span><span>Hits <b id="hits">0</b></span></div>
-      <div class="stats"><span>Wins <b id="wins">0</b></span></div>
+      <div class="stats"><span>Wins <b id="wins">0</b></span><a class="ghost" href="/online/?g=sea" title="Play a friend on their own phone" style="text-decoration:none">Play online</a></div>
     </div>
     <div class="stage" id="stage">
       <div class="wrap" id="enemyWrap">
