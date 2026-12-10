@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#0b0c10" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="icon" type="image/svg+xml" href="/concretekings/favicon.svg" />
+    <title>Who's the Rat? · Games by B</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <!-- Home -->
+    <section id="home" class="screen">
+      <header class="top"><a class="back" href="/">&larr; Games</a></header>
+      <div class="center">
+        <svg class="logo" viewBox="0 0 120 80" aria-hidden="true">
+          <ellipse cx="60" cy="74" rx="34" ry="5" fill="#000" opacity=".4" />
+          <path d="M36 72 V44 a24 24 0 0 1 48 0 V72 Z" fill="#d9534f" />
+          <rect x="44" y="40" width="32" height="10" rx="5" fill="#0b0c10" opacity=".85" />
+          <circle cx="54" cy="45" r="2.4" fill="#e2b54a" /><circle cx="66" cy="45" r="2.4" fill="#e2b54a" />
+          <ellipse cx="60" cy="24" rx="34" ry="6" fill="#16171c" />
+          <path d="M42 24 Q44 6 60 8 Q76 6 78 24 Z" fill="#16171c" />
+          <rect x="42" y="18" width="36" height="5" fill="#e2b54a" />
+        </svg>
+        <h1>Who's the Rat?</h1>
+        <p class="lead">One night at the Grand Hotel. The crew does chores. One of you is a Rat. Find them before they knock everyone out.</p>
+        <label class="field"><span>Your name</span><input id="name" maxlength="14" autocomplete="nickname" placeholder="Your name" /></label>
+        <button class="btn big" id="createBtn">Create a room</button>
+        <div class="or">or join a friend</div>
+        <div class="row">
+          <input id="code" class="code-in" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="CODE" />
+          <button class="btn ghost" id="joinBtn">Join</button>
+        </div>
+        <p class="err" id="homeErr" role="alert"></p>
+        <details class="how">
+          <summary>How to play</summary>
+          <ul>
+            <li><b>4 to 8 players</b>, each on their own phone or computer.</li>
+            <li><b>Crew:</b> walk to your chores (gold markers) and tap <b>Use</b>. Finish every chore, or vote out every Rat, to win.</li>
+            <li><b>Rat:</b> blend in and tap <b>Knock out</b> next to someone. Rats win when there are as many Rats as crew.</li>
+            <li>Find someone knocked out? Tap <b>Report</b>. Or ring the <b>front desk bell</b> in the Lobby (once a game).</li>
+            <li>In a meeting, chat and vote. The most votes gets thrown out of the hotel. A tie means nobody goes.</li>
+            <li>Move with your thumb on the left side of the screen, or WASD / arrow keys.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <!-- Lobby -->
+    <section id="lobby" class="screen hidden">
+      <header class="top"><button class="back link" id="leaveLobby">&larr; Leave</button><span class="muted">Room</span></header>
+      <div class="center">
+        <div class="room-code" id="roomCode">----</div>
+        <button class="btn ghost small" id="shareBtn">Share invite link</button>
+        <p class="muted small" id="countLine"></p>
+        <ul class="plist" id="plist"></ul>
+        <div class="colors" id="colors" aria-label="Pick your color"></div>
+        <div id="hostBox" class="hidden">
+          <div class="seg" id="ratSeg"><span>Rats</span><button data-n="1">1</button><button data-n="2">2</button></div>
+          <p class="muted small" id="ratNote"></p>
+          <button class="btn big" id="startBtn">Start game</button>
+        </div>
+        <p class="muted" id="waitHost">Waiting for the host to start&hellip;</p>
+      </div>
+    </section>
+
+    <!-- Game -->
+    <section id="game" class="screen hidden">
+      <canvas id="view"></canvas>
+      <div class="hud-tl" id="taskBox">
+        <button class="tasks-head" id="tasksToggle"><span id="tasksTitle">Chores</span><span class="bar"><i id="progBar"></i></span></button>
+        <ul id="taskList"></ul>
+      </div>
+      <div class="hud-tr"><span id="roomLabel">Lobby</span><button class="icon" id="menuBtn" aria-label="Menu">&#9776;</button></div>
+      <div class="hud-br" id="actions">
+        <button class="act" id="koBtn" data-kind="ko"><b>Knock out</b><small id="koTime"></small></button>
+        <button class="act" id="reportBtn"><b>Report</b></button>
+        <button class="act" id="useBtn"><b>Use</b></button>
+      </div>
+      <div class="ghost-note hidden" id="ghostNote">You're a ghost. Nobody can see you.</div>
+      <div class="net hidden" id="netNote">Reconnecting&hellip;</div>
+    </section>
+
+    <!-- Overlays -->
+    <div class="overlay hidden" id="roleOv"><div class="card wide">
+      <p class="kicker">You are</p><h2 id="roleTitle">Crew</h2><p id="roleText"></p><div id="roleMates" class="mates"></div>
+    </div></div>
+
+    <div class="overlay hidden" id="taskOv"><div class="card wide task">
+      <div class="task-head"><h3 id="taskTitle">Chore</h3><button class="icon" id="taskClose" aria-label="Close">&times;</button></div>
+      <div id="taskBody"></div>
+    </div></div>
+
+    <div class="overlay hidden" id="meetOv"><div class="card meet">
+      <div class="meet-head"><div><h2 id="meetTitle">Meeting</h2><p id="meetSub" class="muted small"></p></div><div class="timer" id="meetTimer">0</div></div>
+      <div class="vote-grid" id="voteGrid"></div>
+      <div class="vote-row"><button class="btn ghost small" id="skipBtn">Skip vote</button><span id="voteNote" class="muted small"></span></div>
+      <div class="chat" id="chatLog"></div>
+      <form class="chat-in" id="chatForm"><input id="chatText" maxlength="140" placeholder="Say something&hellip;" autocomplete="off" enterkeyhint="send" /><button class="btn small">Send</button></form>
+    </div></div>
+
+    <div class="overlay hidden" id="resultOv"><div class="card wide">
+      <h2 id="resultTitle"></h2><p id="resultText"></p><div id="resultVotes" class="mates"></div>
+    </div></div>
+
+    <div class="overlay hidden" id="overOv"><div class="card wide">
+      <h2 id="overTitle"></h2><p id="overText"></p><ul class="plist roles" id="overList"></ul>
+      <button class="btn big" id="againBtn">Back to the lobby</button>
+      <p class="muted small" id="overWait">Waiting for the host&hellip;</p>
+      <button class="btn ghost small" id="overLeave">Leave room</button>
+    </div></div>
+
+    <div class="overlay hidden" id="menuOv"><div class="card">
+      <h3>Menu</h3>
+      <button class="btn ghost" id="menuClose">Back to game</button>
+      <button class="btn ghost danger" id="menuLeave">Leave game</button>
+    </div></div>
+
+    <div class="flash hidden" id="flash"></div>
+    <script type="module" src="game.js"></script>
+  </body>
+</html>

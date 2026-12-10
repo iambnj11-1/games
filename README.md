@@ -8,12 +8,14 @@ All of B's browser games, served at **https://games.bnjcs.xyz**. Each game lives
 | `snake/` | `/snake/` | Snake, one HTML file |
 | `memory/` | `/memory/` | Memory card matching, one HTML file |
 | `dominoes/` | `/dominoes/` | Dominoes vs the computer, one HTML file |
+| `whos-the-rat/` | `/whos-the-rat/` | Online social-deduction party game, 4 to 8 players (needs `worker/`) |
 
 Files at the root:
 - `index.html`: the games menu (big featured card for Concrete Kings, a "Quick games" section for the small ones)
 - `404.html`, `_headers` (security headers, noindex, long cache for Concrete Kings assets), `robots.txt`
 - `scripts/build.mjs`: builds everything into `dist/`
 - `wrangler.jsonc`: Cloudflare settings (Worker `games`)
+- `worker/`: the only server code. `/api/*` runs it; everything else is static files. `worker/room.js` is the online room for Who's the Rat? (one Durable Object per room code, SQLite-backed so it runs on the Workers Free plan)
 
 ## Add a new game
 
@@ -35,6 +37,12 @@ npx serve dist       # or any static server, then open the address it prints
 npm test             # Concrete Kings tests
 ```
 Concrete Kings on its own: `cd concrete-kings && npm install && npm run dev`. Its README has more, including the balance sim.
+
+## Who's the Rat? (online game)
+- Page: `whos-the-rat/` (`index.html`, `style.css`, `game.js`). Map, rooms, chores and rules numbers: `whos-the-rat/shared.js` (used by both the page and the server).
+- Server: `worker/room.js`. Rooms live in memory while someone is connected; nothing is saved.
+- Test locally with the real server: `npm run build && npx wrangler dev`, then open http://localhost:8787/whos-the-rat/ in 4 browser windows. Re-run `npm run build` and restart `wrangler dev` after changes.
+- Free plan: 100,000 Durable Object requests a day (every 20 incoming game messages count as 1), about 7 hours of full 8-player games. If it's used up, rooms stop working until 00:00 UTC.
 
 ## Deploy
 Cloudflare Workers Builds, Worker `games`:

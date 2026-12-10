@@ -1,13 +1,24 @@
 // Cloudflare settings for games.bnjcs.xyz.
 // Workers Builds runs `npm run build` (builds every game into dist/),
-// then `npx wrangler deploy` uploads dist/ as static files. No server code.
+// then `npx wrangler deploy` uploads dist/ as static files plus worker/index.js.
+// Static files are served directly; only /api/* runs the Worker code.
+// /api/rat/* is the online room server for "Who's the Rat?" (a Durable Object per room,
+// SQLite-backed so it works on the Workers Free plan).
 // The custom domain games.bnjcs.xyz is attached in the Cloudflare dashboard
 // (Worker > Settings > Domains & Routes), not here.
 {
   "name": "games",
+  "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "404-page"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "RAT_ROOMS", "class_name": "RatRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RatRoom"] }],
+  "observability": { "enabled": true }
 }
