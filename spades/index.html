@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0c10" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/concretekings/favicon.svg" />
+    <title>Spades · Games by B</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0b0c10; --panel: #15171d; --line: #2a2d36; --text: #ece9e2; --muted: #9a9890; --gold: #e2b54a; --good: #7bd389; --bad: #e2574a; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+      body {
+        background: radial-gradient(1200px 600px at 50% -10%, #1d1f27 0%, var(--bg) 60%) fixed;
+        color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex; flex-direction: column; align-items: center; height: 100dvh;
+        padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+        user-select: none; -webkit-user-select: none;
+      }
+      header { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .back { color: var(--muted); text-decoration: none; font-size: .9rem; padding: 6px 0; white-space: nowrap; }
+      .back:hover, .back:focus-visible { color: var(--gold); }
+      h1 { font: 700 clamp(1.1rem, 5.5vw, 1.6rem)/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .03em; text-transform: uppercase; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .bar { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+      .stats { display: flex; gap: 14px; font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); }
+      .stats b { color: var(--text); }
+      .seg { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+      .seg button { appearance: none; border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; }
+      .seg button[aria-pressed="true"] { background: var(--gold); color: #17130a; }
+      .seg button:focus-visible { outline: 2px solid var(--text); }
+      .ghost { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 14px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+      .ghost:hover, .ghost:focus-visible, .ghost[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); outline: none; }
+      .stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; display: grid; place-items: center; }
+      .overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgba(11,12,16,.55); z-index: 5; }
+      .panel { background: rgba(21,23,29,.96); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; max-width: 300px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+      .panel h2 { margin: 0 0 6px; font: 700 1.6rem/1.1 Impact, "Arial Narrow Bold", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+      .panel p { margin: 0 0 14px; color: var(--muted); font-size: .92rem; }
+      .btn { appearance: none; border: 0; background: var(--gold); color: #17130a; font: 700 1rem/1 system-ui, sans-serif; padding: 12px 22px; border-radius: 999px; cursor: pointer; }
+      .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+      .hidden { display: none !important; }
+      .status { min-height: 1.4em; color: var(--muted); font-size: .95rem; text-align: center; margin: 8px 0 0; }
+      .stage { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; background: radial-gradient(ellipse at 50% 45%, #1d5a3a, #0f3523 70%); border-radius: 16px; padding: 8px; max-width: 560px; border: 2px solid #2a1d10; }
+      .seat { font: 700 .78rem/1.2 system-ui, sans-serif; color: #cfe6d6; text-align: center; }
+      .seat b { color: #fff; }
+      .seat.turn { color: var(--gold); }
+      .mid { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; width: 100%; gap: 4px; }
+      .trick { position: relative; width: calc(var(--cw) * 3.1); height: calc(var(--ch) * 2.3); }
+      .trick .card { position: absolute; }
+      .trick .p0 { left: 50%; bottom: 0; transform: translateX(-50%); }
+      .trick .p1 { left: 0; top: 50%; transform: translateY(-50%) rotate(-6deg); }
+      .trick .p2 { left: 50%; top: 0; transform: translateX(-50%); }
+      .trick .p3 { right: 0; top: 50%; transform: translateY(-50%) rotate(6deg); }
+      .trick .card.win { box-shadow: 0 0 0 3px var(--gold), 0 2px 4px rgba(0,0,0,.4); }
+      .card { width: var(--cw); height: var(--ch); border-radius: 6px; background: #f6f2e8; border: 1px solid #c9c2b0; box-shadow: 0 2px 4px rgba(0,0,0,.4); color: #1c1e24; position: relative; font: 700 calc(var(--cw) * .32)/1 system-ui, sans-serif; padding: 0; }
+      .card.red { color: #c9402f; }
+      .card .ix { position: absolute; left: 3px; top: 3px; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+      .card .big { position: absolute; right: 4px; bottom: 3px; font-size: calc(var(--cw) * .5); }
+      .hand { display: flex; justify-content: center; width: 100%; padding-top: 14px; }
+      .hand .card { cursor: pointer; transition: transform .12s; margin-left: var(--ov); }
+      .hand .card:first-child { margin-left: 0; }
+      .hand .card.ok { transform: translateY(-10px); box-shadow: 0 0 0 2px var(--gold), 0 4px 6px rgba(0,0,0,.4); }
+      .hand .card:disabled { cursor: default; filter: brightness(.72); }
+      .hand.bidding .card:disabled { filter: none; }
+      .hand .card:focus-visible { outline: 3px solid #fff; z-index: 2; }
+      .bids { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; width: 100%; max-width: 360px; }
+      .bids button { appearance: none; height: 38px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 700 .95rem/1 system-ui, sans-serif; cursor: pointer; }
+      .bids button.sug { border-color: var(--gold); color: var(--gold); }
+      .info { font: 700 .95rem/1.3 system-ui, sans-serif; color: #fff; text-align: center; min-height: 1.3em; text-shadow: 0 1px 2px #000; }
+      .score { width: 100%; max-width: 560px; display: flex; justify-content: space-between; font-size: .85rem; color: var(--muted); margin: 6px 0; gap: 8px; }
+      .score b { color: var(--text); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="back" href="/">&larr; Games</a>
+      <h1>Spades</h1>
+      <button class="ghost" id="newBtn">New game</button>
+    </header>
+    <div class="score">
+      <span>You + North: <b id="us">0</b> <small id="usBags"></small></span>
+      <span>West + East: <b id="them">0</b> <small id="themBags"></small></span>
+    </div>
+    <div class="stage" id="stage">
+      <div class="seat" id="s2"></div>
+      <div class="mid">
+        <div class="seat" id="s1"></div>
+        <div class="trick" id="trick"></div>
+        <div class="seat" id="s3"></div>
+      </div>
+      <div class="info" id="info" aria-live="polite"></div>
+      <div class="bids hidden" id="bids"></div>
+      <div class="seat" id="s0"></div>
+      <div class="hand" id="hand"></div>
+      <div class="overlay hidden" id="overlay">
+        <div class="panel"><h2 id="oTitle"></h2><p id="oMsg"></p><button class="btn" id="again">OK</button></div>
+      </div>
+    </div>
+    <p class="status">You and North are partners. Spades always win. First team to 300.</p>
+    <script>
+      (() => {
+        const $ = id => document.getElementById(id)
+        const SUITS = ['♠', '♥', '♦', '♣'], RANKS = { 2: '2', 3: '3', 4: '4', 5: '5', 6: '6', 7: '7', 8: '8', 9: '9', 10: '10', 11: 'J', 12: 'Q', 13: 'K', 14: 'A' }
+        const NAMES = ['You', 'West', 'North', 'East'], TARGET = 300
+        // Card: { s: 0 spades | 1 hearts | 2 diamonds | 3 clubs, r: 2-14 }
+        let hands, bids, tricks, trick, leader, turn, broken, phase, score, bags, dealer = 3, busy
+        const key = c => c.s * 20 + c.r
+        const team = p => p % 2 // 0 = you + North, 1 = West + East
+
+        function newGame() { score = [0, 0]; bags = [0, 0]; dealer = 3; $('overlay').classList.add('hidden'); newHand() }
+        function newHand() {
+          const deck = []; for (let s = 0; s < 4; s++) for (let r = 2; r <= 14; r++) deck.push({ s, r })
+          for (let i = 51; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]] }
+          hands = [0, 1, 2, 3].map(p => deck.slice(p * 13, p * 13 + 13).sort((a, b) => (a.s === b.s ? a.r - b.r : order(a.s) - order(b.s))))
+          bids = [null, null, null, null]; tricks = [0, 0, 0, 0]; trick = []; broken = false
+          dealer = (dealer + 1) % 4; turn = (dealer + 1) % 4; phase = 'bid'
+          render(); step()
+        }
+        const order = s => [0, 1, 3, 2][s] // display order ♠ ♥ ♣ ♦ alternates colours
+
+        function cpuBid(h) {
+          let n = 0
+          const sp = h.filter(c => c.s === 0)
+          for (const c of h) {
+            if (c.s === 0) { if (c.r >= 12) n += 1; else if (c.r === 11 && sp.length >= 3) n += .7 }
+            else { const len = h.filter(x => x.s === c.s).length; if (c.r === 14) n += len <= 5 ? 1 : .7; else if (c.r === 13 && len >= 2 && len <= 4) n += .6 }
+          }
+          n += Math.max(0, sp.length - 3) * .8
+          for (let s = 1; s < 4; s++) { const len = h.filter(c => c.s === s).length; if (len <= 1 && sp.length >= 2) n += len === 0 ? 1 : .5 }
+          return Math.max(1, Math.min(13, Math.round(n)))
+        }
+        function legal(p) {
+          const h = hands[p]
+          if (trick.length) { const lead = trick[0].c.s; const f = h.filter(c => c.s === lead); return f.length ? f : h }
+          const non = h.filter(c => c.s !== 0)
+          return broken || !non.length ? h : non
+        }
+        function winning(t) {
+          let w = t[0]
+          for (const x of t.slice(1)) {
+            if (x.c.s === w.c.s && x.c.r > w.c.r) w = x
+            else if (x.c.s === 0 && w.c.s !== 0) w = x
+          }
+          return w
+        }
+        function cpuPlay(p) {
+          const L = legal(p).slice().sort((a, b) => a.r - b.r)
+          const low = arr => arr.slice().sort((a, b) => (a.s === 0) - (b.s === 0) || a.r - b.r)[0]
+          if (!trick.length) {
+            // Lead: a high off-suit winner if we hold one, else a low card.
+            const aces = L.filter(c => c.s !== 0 && c.r === 14)
+            if (aces.length) return aces[0]
+            const need = bids[p] + bids[(p + 2) % 4] - tricks[p] - tricks[(p + 2) % 4]
+            if (need > 0 && broken) { const sp = L.filter(c => c.s === 0 && c.r >= 13); if (sp.length) return sp[sp.length - 1] }
+            return low(L)
+          }
+          const w = winning(trick), partnerWins = team(w.p) === team(p)
+          const beats = L.filter(c => { const t = [...trick, { p, c }]; return winning(t).p === p })
+          if (partnerWins && (trick.length === 3 || w.c.r >= 13 || w.c.s === 0)) return low(L)
+          if (beats.length) {
+            if (trick.length === 3) return beats.sort((a, b) => (a.s === 0) - (b.s === 0) || a.r - b.r)[0]
+            const sameSuit = beats.filter(c => c.s === trick[0].c.s)
+            if (sameSuit.length) return sameSuit[sameSuit.length - 1].r >= 13 ? sameSuit[sameSuit.length - 1] : sameSuit[0]
+            return beats.sort((a, b) => a.r - b.r)[0]
+          }
+          return low(L)
+        }
+        const wait = ms => new Promise(r => setTimeout(r, ms))
+        async function step() {
+          if (busy) return
+          busy = true
+          try {
+            while (true) {
+              render()
+              if (phase === 'bid') {
+                if (bids.every(b => b !== null)) { phase = 'play'; turn = (dealer + 1) % 4; leader = turn; continue }
+                if (turn === 0) break
+                await wait(450); bids[turn] = cpuBid(hands[turn]); turn = (turn + 1) % 4; continue
+              }
+              if (phase === 'play') {
+                if (trick.length === 4) {
+                  const w = winning(trick); render(w.p); await wait(900)
+                  tricks[w.p]++; trick = []; turn = w.p
+                  if (!hands[0].length) { phase = 'end'; continue }
+                  continue
+                }
+                if (turn === 0) break
+                await wait(520); play(turn, cpuPlay(turn)); continue
+              }
+              if (phase === 'end') { endHand(); break }
+              break
+            }
+          } finally { busy = false }
+        }
+        function play(p, c) {
+          hands[p] = hands[p].filter(x => x !== c)
+          if (c.s === 0) broken = true
+          trick.push({ p, c }); turn = (turn + 1) % 4
+        }
+        function endHand() {
+          const lines = []
+          for (const t of [0, 1]) {
+            const bid = bids[t] + bids[t + 2], got = tricks[t] + tricks[t + 2]
+            let pts
+            if (got >= bid) { const over = got - bid; pts = bid * 10 + over; bags[t] += over; if (bags[t] >= 10) { bags[t] -= 10; pts -= 100 } }
+            else pts = -bid * 10
+            score[t] += pts
+            lines.push((t === 0 ? 'You + North' : 'West + East') + ': bid ' + bid + ', took ' + got + ' → ' + (pts >= 0 ? '+' : '') + pts)
+          }
+          render()
+          const done = (score[0] >= TARGET || score[1] >= TARGET) && score[0] !== score[1]
+          if (done) {
+            const won = score[0] > score[1]
+            if (won) localStorage.setItem('spades.wins.v1', Number(localStorage.getItem('spades.wins.v1') || 0) + 1)
+            $('oTitle').textContent = won ? 'You win the game!' : 'They win the game'
+            $('oMsg').textContent = lines.join('. ') + '. Final ' + score[0] + ' to ' + score[1] + '.'
+            $('again').textContent = 'New game'; $('again').onclick = newGame
+          } else {
+            $('oTitle').textContent = 'Hand over'
+            $('oMsg').textContent = lines.join('. ') + '.'
+            $('again').textContent = 'Next hand'; $('again').onclick = () => { $('overlay').classList.add('hidden'); newHand() }
+          }
+          $('overlay').classList.remove('hidden'); $('again').focus()
+        }
+
+        function cardHTML(c, cls = '', attrs = '') {
+          const rk = RANKS[c.r], s = SUITS[c.s]
+          return `<button class="card${c.s === 1 || c.s === 2 ? ' red' : ''} ${cls}" ${attrs} aria-label="${rk} of ${['spades', 'hearts', 'diamonds', 'clubs'][c.s]}"><span class="ix">${rk}<span>${s}</span></span><span class="big">${s}</span></button>`
+        }
+        function render(winP) {
+          $('us').textContent = score[0]; $('them').textContent = score[1]
+          $('usBags').textContent = bags[0] ? '(' + bags[0] + ' bags)' : ''; $('themBags').textContent = bags[1] ? '(' + bags[1] + ' bags)' : ''
+          for (let p = 0; p < 4; p++) {
+            const el = $('s' + p)
+            el.innerHTML = `${NAMES[p]}${p ? ' · ' + hands[p].length + ' cards' : ''}<br>Bid <b>${bids[p] ?? '–'}</b> · Won <b>${tricks[p]}</b>`
+            el.classList.toggle('turn', turn === p && phase !== 'end' && !(phase === 'play' && trick.length === 4))
+          }
+          $('trick').innerHTML = trick.map(t => cardHTML(t.c, 'p' + t.p + (winP === t.p ? ' win' : ''), 'tabindex="-1"')).join('')
+          const myTurn = phase === 'play' && turn === 0 && trick.length < 4
+          const ok = myTurn ? new Set(legal(0).map(key)) : new Set()
+          const hand = $('hand')
+          hand.classList.toggle('bidding', phase === 'bid')
+          hand.innerHTML = hands[0].map((c, i) => cardHTML(c, ok.has(key(c)) ? 'ok' : '', (ok.has(key(c)) ? '' : 'disabled ') + `data-i="${i}"`)).join('')
+          const bidsEl = $('bids')
+          const myBid = phase === 'bid' && turn === 0 && bids[0] === null
+          bidsEl.classList.toggle('hidden', !myBid)
+          if (myBid && !bidsEl.children.length) {
+            const sug = cpuBid(hands[0])
+            for (let n = 1; n <= 13; n++) { const b = document.createElement('button'); b.textContent = n; if (n === sug) b.className = 'sug'; b.addEventListener('click', () => { bids[0] = n; turn = 1; bidsEl.innerHTML = ''; step() }); bidsEl.appendChild(b) }
+            const sp = document.createElement('div'); bidsEl.appendChild(sp)
+          }
+          const info = $('info')
+          if (phase === 'bid') info.textContent = myBid ? 'How many tricks will you win? (gold = our tip)' : NAMES[turn] + ' is bidding…'
+          else if (phase === 'play') {
+            if (trick.length === 4) info.textContent = NAMES[winP] + (winP === 0 ? ' win' : ' wins') + ' the trick'
+            else if (myTurn) info.textContent = trick.length ? 'Your turn. Follow suit if you can.' : (broken ? 'Your lead.' : 'Your lead. Spades not broken yet.')
+            else info.textContent = NAMES[turn] + ' is playing…'
+          } else info.textContent = ''
+          size(true)
+        }
+        $('hand').addEventListener('click', e => {
+          const b = e.target.closest('.card'); if (!b || b.disabled || busy) return
+          if (!(phase === 'play' && turn === 0 && trick.length < 4)) return
+          play(0, hands[0][Number(b.dataset.i)]); step()
+        })
+        function size(noRender) {
+          const st = $('stage').getBoundingClientRect()
+          const cw = Math.floor(Math.max(40, Math.min(66, st.width / 7.2, (st.height - 200) / 4)))
+          const chh = Math.round(cw * 1.4)
+          document.body.style.setProperty('--cw', cw + 'px'); document.body.style.setProperty('--ch', chh + 'px')
+          const n = Math.max(1, hands ? hands[0].length : 13)
+          const ov = Math.min(2, (st.width - 16 - cw) / Math.max(1, n - 1) - cw)
+          document.body.style.setProperty('--ov', Math.floor(ov) + 'px')
+        }
+        $('newBtn').addEventListener('click', () => { if (!busy) newGame() })
+        addEventListener('resize', () => size())
+        size(); newGame()
+      })()
+    </script>
+    <script src="/feedback.js" defer></script>
+  </body>
+</html>
