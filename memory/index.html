@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0c10" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/concretekings/favicon.svg" />
+    <title>Memory · Games by B</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0b0c10; --panel: #15171d; --line: #2a2d36; --text: #ece9e2; --muted: #9a9890; --gold: #e2b54a; --good: #7bd389; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+      body {
+        background: radial-gradient(1200px 600px at 50% -10%, #1d1f27 0%, var(--bg) 60%) fixed;
+        color: var(--text);
+        font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex; flex-direction: column; align-items: center;
+        height: 100dvh;
+        padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+        user-select: none; -webkit-user-select: none;
+      }
+      header { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .back { color: var(--muted); text-decoration: none; font-size: .9rem; padding: 6px 0; }
+      .back:hover, .back:focus-visible { color: var(--gold); }
+      h1 { font: 700 1.6rem/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .03em; text-transform: uppercase; margin: 0; }
+      .new { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 14px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; }
+      .new:hover, .new:focus-visible { border-color: var(--gold); color: var(--gold); outline: none; }
+      .bar { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+      .sizes { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+      .sizes button { appearance: none; border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; }
+      .sizes button[aria-pressed="true"] { background: var(--gold); color: #17130a; }
+      .sizes button:focus-visible { outline: 2px solid var(--text); }
+      .stats { display: flex; gap: 14px; font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); }
+      .stats b { color: var(--text); }
+      .stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; display: grid; place-items: center; }
+      .grid { display: grid; gap: var(--gap); }
+      .card {
+        appearance: none; border: 0; padding: 0; background: none; cursor: pointer;
+        width: var(--size); height: var(--size); perspective: 600px; border-radius: 12px;
+      }
+      .card:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+      .inner { position: relative; width: 100%; height: 100%; transition: transform .35s ease; transform-style: preserve-3d; }
+      .card.up .inner, .card.done .inner { transform: rotateY(180deg); }
+      .face { position: absolute; inset: 0; border-radius: 12px; display: grid; place-items: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+      .back-face {
+        background: var(--panel); border: 1px solid var(--line);
+        background-image: repeating-linear-gradient(45deg, rgba(226,181,74,.08) 0 6px, transparent 6px 12px);
+      }
+      .back-face::after { content: "?"; font: 700 calc(var(--size) * .36)/1 Impact, "Arial Narrow Bold", sans-serif; color: rgba(226,181,74,.45); }
+      .card:hover .back-face { border-color: rgba(226,181,74,.6); }
+      .front { background: #1d2029; border: 1px solid var(--line); transform: rotateY(180deg); font-size: calc(var(--size) * .5); line-height: 1; }
+      .card.done .front { border-color: var(--good); box-shadow: 0 0 0 1px var(--good) inset; }
+      .card.miss .front { border-color: #e2574a; }
+      .card.done { cursor: default; }
+      .overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgba(11,12,16,.55); }
+      .panel { background: rgba(21,23,29,.96); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; max-width: 300px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+      .panel h2 { margin: 0 0 6px; font: 700 1.6rem/1.1 Impact, "Arial Narrow Bold", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+      .panel p { margin: 0 0 14px; color: var(--muted); font-size: .92rem; }
+      .btn { appearance: none; border: 0; background: var(--gold); color: #17130a; font: 700 1rem/1 system-ui, sans-serif; padding: 12px 22px; border-radius: 999px; cursor: pointer; }
+      .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+      .hidden { display: none; }
+      @media (prefers-reduced-motion: reduce) { .inner { transition: none; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="back" href="/">&larr; Games</a>
+      <h1>Memory</h1>
+      <button class="new" id="newBtn">New game</button>
+    </header>
+    <div class="bar">
+      <div class="sizes" role="group" aria-label="Board size">
+        <button data-size="easy">Easy</button>
+        <button data-size="normal">Normal</button>
+        <button data-size="hard">Hard</button>
+      </div>
+      <div class="stats"><span>Moves <b id="moves">0</b></span><span>Time <b id="time">0:00</b></span><span>Best <b id="best">-</b></span></div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="grid" id="grid" role="grid" aria-label="Cards"></div>
+      <div class="overlay hidden" id="overlay">
+        <div class="panel">
+          <h2>Nice!</h2>
+          <p id="result"></p>
+          <button class="btn" id="again">Play again</button>
+        </div>
+      </div>
+    </div>
+    <script>
+      (() => {
+        const SIZES = { easy: [4, 3], normal: [4, 4], hard: [4, 5] } // columns, rows
+        const ICONS = ['🍕', '🚀', '🎸', '🐙', '🌵', '🍩', '⚽', '🦊', '🎲', '🌈', '🍉', '👑']
+        const BEST_KEY = 'memory.best.v1'
+        const SIZE_KEY = 'memory.size.v1'
+
+        const grid = document.getElementById('grid')
+        const stage = document.getElementById('stage')
+        const movesEl = document.getElementById('moves')
+        const timeEl = document.getElementById('time')
+        const bestEl = document.getElementById('best')
+        const overlay = document.getElementById('overlay')
+        const resultEl = document.getElementById('result')
+        const sizeBtns = [...document.querySelectorAll('.sizes button')]
+
+        let best = {}
+        try { best = JSON.parse(localStorage.getItem(BEST_KEY)) || {} } catch {}
+        let size = SIZES[localStorage.getItem(SIZE_KEY)] ? localStorage.getItem(SIZE_KEY) : 'normal'
+        let cards = [], open = [], moves = 0, matched = 0, startedAt = 0, tick = 0, busy = false, cols = 4, rows = 4
+
+        const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+        const elapsed = () => startedAt ? Math.floor((Date.now() - startedAt) / 1000) : 0
+
+        function shuffle(a) {
+          for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] }
+          return a
+        }
+
+        function showBest() {
+          const b = best[size]
+          bestEl.textContent = b ? `${b.moves} moves` : '-'
+        }
+
+        function newGame() {
+          ;[cols, rows] = SIZES[size]
+          const pairs = (cols * rows) / 2
+          const icons = shuffle(ICONS.slice()).slice(0, pairs)
+          const deck = shuffle([...icons, ...icons])
+          open = []; moves = 0; matched = 0; startedAt = 0; busy = false
+          clearInterval(tick)
+          movesEl.textContent = 0; timeEl.textContent = '0:00'
+          overlay.classList.add('hidden')
+          sizeBtns.forEach(b => b.setAttribute('aria-pressed', b.dataset.size === size))
+          showBest()
+          grid.innerHTML = ''
+          grid.style.gridTemplateColumns = `repeat(${cols}, auto)`
+          cards = deck.map((icon, i) => {
+            const el = document.createElement('button')
+            el.className = 'card'
+            el.setAttribute('aria-label', 'Hidden card')
+            el.innerHTML = `<div class="inner"><div class="face back-face"></div><div class="face front">${icon}</div></div>`
+            el.addEventListener('click', () => flip(i))
+            grid.appendChild(el)
+            return { icon, el, done: false }
+          })
+          fit()
+        }
+
+        function flip(i) {
+          const c = cards[i]
+          if (busy || c.done || open.includes(i)) return
+          if (!startedAt) {
+            startedAt = Date.now()
+            tick = setInterval(() => { timeEl.textContent = fmt(elapsed()) }, 500)
+          }
+          c.el.classList.add('up'); c.el.setAttribute('aria-label', c.icon)
+          open.push(i)
+          if (open.length < 2) return
+          moves++; movesEl.textContent = moves
+          const [a, b] = open.map(k => cards[k])
+          if (a.icon === b.icon) {
+            a.done = b.done = true
+            a.el.classList.add('done'); b.el.classList.add('done')
+            open = []; matched++
+            if (navigator.vibrate) navigator.vibrate(20)
+            if (matched === cards.length / 2) setTimeout(win, 450)
+          } else {
+            busy = true
+            a.el.classList.add('miss'); b.el.classList.add('miss')
+            setTimeout(() => {
+              ;[a, b].forEach(c => { c.el.classList.remove('up', 'miss'); c.el.setAttribute('aria-label', 'Hidden card') })
+              open = []; busy = false
+            }, 800)
+          }
+        }
+
+        function win() {
+          clearInterval(tick)
+          const secs = elapsed()
+          timeEl.textContent = fmt(secs)
+          const prev = best[size]
+          const isBest = !prev || moves < prev.moves || (moves === prev.moves && secs < prev.secs)
+          if (isBest) { best[size] = { moves, secs }; localStorage.setItem(BEST_KEY, JSON.stringify(best)); showBest() }
+          resultEl.textContent = `All pairs in ${moves} moves and ${fmt(secs)}.${isBest ? ' New best!' : ''}`
+          overlay.classList.remove('hidden')
+          document.getElementById('again').focus({ preventScroll: true })
+        }
+
+        // Size the cards so the whole board fits the screen without scrolling.
+        function fit() {
+          const r = stage.getBoundingClientRect()
+          const gap = Math.max(6, Math.min(12, Math.floor(r.width / 50)))
+          const s = Math.floor(Math.min((r.width - gap * (cols - 1)) / cols, (r.height - gap * (rows - 1)) / rows, 120))
+          grid.style.setProperty('--size', Math.max(40, s) + 'px')
+          grid.style.setProperty('--gap', gap + 'px')
+        }
+
+        // Arrow keys move between cards; Enter/Space flips (buttons do that already).
+        grid.addEventListener('keydown', e => {
+          const i = cards.findIndex(c => c.el === document.activeElement)
+          if (i < 0) return
+          const move = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols }[e.key]
+          if (move === undefined) return
+          e.preventDefault()
+          const j = i + move
+          if (j >= 0 && j < cards.length) cards[j].el.focus()
+        })
+        addEventListener('keydown', e => {
+          if (e.key === 'n' || e.key === 'N') newGame()
+          else if (!grid.contains(document.activeElement) && e.key.startsWith('Arrow') && overlay.classList.contains('hidden')) { e.preventDefault(); cards[0].el.focus() }
+        })
+
+        sizeBtns.forEach(b => b.addEventListener('click', () => { size = b.dataset.size; localStorage.setItem(SIZE_KEY, size); newGame() }))
+        document.getElementById('newBtn').addEventListener('click', newGame)
+        document.getElementById('again').addEventListener('click', newGame)
+        addEventListener('resize', fit)
+
+        newGame()
+      })()
+    </script>
+  </body>
+</html>

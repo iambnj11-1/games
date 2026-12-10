@@ -1,0 +1,32 @@
+{
+  "name": "concrete-kings",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "A gritty street-noir roguelike deckbuilder. Built with React, Vite, Tailwind and Framer Motion.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "sim": "node scripts/sim.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource/anton": "^5.3.1",
+    "framer-motion": "^15.0.2",
+    "lucide-react": "^1.89.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

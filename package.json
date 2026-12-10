@@ -1,0 +1,13 @@
+{
+  "name": "games",
+  "private": true,
+  "type": "module",
+  "description": "All of B's browser games, one folder per game, served at games.bnjcs.xyz.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "npm test --prefix concrete-kings"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

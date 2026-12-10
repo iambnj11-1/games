@@ -1,0 +1,116 @@
+@import 'tailwindcss';
+
+/* ------------------------------------------------------------------
+   Design tokens. Change colors and fonts here and the whole game follows.
+   ------------------------------------------------------------------ */
+@theme {
+  --font-display: 'Anton', 'Impact', 'Arial Narrow', sans-serif;
+  --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-asphalt: #0b0c10;
+  --color-night: #12141a;
+  --color-concrete: #1b1e26;
+  --color-slab: #262a35;
+  --color-curb: #3a4050;
+  --color-chalk: #e9eaee;
+  --color-smoke: #a3a8b6;
+
+  --color-gold: #fbbf24;
+  --color-gold-deep: #b45309;
+  --color-blood: #f43f5e;
+  --color-blood-deep: #9f1239;
+  --color-cash: #34d399;
+  --color-cash-deep: #047857;
+  --color-cover: #38bdf8;
+  --color-cover-deep: #0369a1;
+  --color-power: #a78bfa;
+  --color-power-deep: #6d28d9;
+
+  --animate-flicker: flicker 4s infinite;
+}
+
+@keyframes flicker {
+  0%, 18%, 22%, 25%, 53%, 57%, 100% { opacity: 1; }
+  20%, 24%, 55% { opacity: 0.55; }
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  /* The page itself never scrolls or rubber-bands (iPhone Safari). Screens
+     that need it scroll inside their own area instead. */
+  html,
+  body {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  body {
+    @apply bg-asphalt font-sans text-chalk antialiased;
+    background-image:
+      radial-gradient(ellipse at 20% -10%, rgb(251 191 36 / 0.08), transparent 50%),
+      radial-gradient(ellipse at 100% 110%, rgb(244 63 94 / 0.08), transparent 50%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
+    -webkit-tap-highlight-color: transparent;
+    font-synthesis: none;
+  }
+  /* Clear keyboard focus ring on everything */
+  :focus-visible {
+    outline: 3px solid var(--color-gold);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+}
+
+@custom-variant short (@media (max-height: 760px));
+@custom-variant tiny (@media (max-height: 620px));
+@custom-variant tall-sm (@media (min-width: 640px) and (min-height: 761px));
+
+@utility neon-gold {
+  text-shadow: 0 0 6px rgb(251 191 36 / 0.7), 0 0 24px rgb(251 191 36 / 0.35);
+}
+@utility neon-blood {
+  text-shadow: 0 0 6px rgb(244 63 94 / 0.7), 0 0 24px rgb(244 63 94 / 0.35);
+}
+@utility panel {
+  @apply rounded-xl border border-curb/60 bg-concrete/85 shadow-xl shadow-black/40 backdrop-blur-sm;
+}
+@utility btn {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 font-semibold transition-[transform,background-color,box-shadow,border-color] duration-150 select-none active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100;
+}
+@utility btn-primary {
+  @apply btn bg-gold text-asphalt shadow-lg shadow-gold/20 hover:bg-amber-300;
+}
+@utility btn-danger {
+  @apply btn bg-blood text-white shadow-lg shadow-blood/20 hover:bg-rose-400;
+}
+@utility btn-ghost {
+  @apply btn border border-curb bg-slab/70 text-chalk hover:border-smoke hover:bg-slab;
+}
+@utility btn-icon {
+  @apply inline-flex size-9 sm:size-11 shrink-0 items-center justify-center rounded-lg border border-curb bg-slab/70 text-chalk transition-colors hover:border-smoke hover:bg-slab;
+}
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-curb) transparent;
+}
+
+/* Respect players who turn off motion in their system settings */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
