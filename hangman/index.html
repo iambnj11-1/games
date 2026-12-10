@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0c10" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/concretekings/favicon.svg" />
+    <title>Hangman · Games by B</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0b0c10; --panel: #15171d; --line: #2a2d36; --text: #ece9e2; --muted: #9a9890; --gold: #e2b54a; --good: #7bd389; --bad: #e2574a; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+      body {
+        background: radial-gradient(1200px 600px at 50% -10%, #1d1f27 0%, var(--bg) 60%) fixed;
+        color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex; flex-direction: column; align-items: center; height: 100dvh;
+        padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+        user-select: none; -webkit-user-select: none;
+      }
+      header { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .back { color: var(--muted); text-decoration: none; font-size: .9rem; padding: 6px 0; white-space: nowrap; }
+      .back:hover, .back:focus-visible { color: var(--gold); }
+      h1 { font: 700 clamp(1.1rem, 5.5vw, 1.6rem)/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .03em; text-transform: uppercase; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .bar { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+      .stats { display: flex; gap: 14px; font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); }
+      .stats b { color: var(--text); }
+      .seg { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+      .seg button { appearance: none; border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; }
+      .seg button[aria-pressed="true"] { background: var(--gold); color: #17130a; }
+      .seg button:focus-visible { outline: 2px solid var(--text); }
+      .ghost { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 14px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+      .ghost:hover, .ghost:focus-visible, .ghost[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); outline: none; }
+      .stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; display: grid; place-items: center; }
+      .overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgba(11,12,16,.55); z-index: 5; }
+      .panel { background: rgba(21,23,29,.96); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; max-width: 300px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+      .panel h2 { margin: 0 0 6px; font: 700 1.6rem/1.1 Impact, "Arial Narrow Bold", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+      .panel p { margin: 0 0 14px; color: var(--muted); font-size: .92rem; }
+      .btn { appearance: none; border: 0; background: var(--gold); color: #17130a; font: 700 1rem/1 system-ui, sans-serif; padding: 12px 22px; border-radius: 999px; cursor: pointer; }
+      .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+      .hidden { display: none !important; }
+      .status { min-height: 1.4em; color: var(--muted); font-size: .95rem; text-align: center; margin: 8px 0 0; }
+      .stage { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; }
+      .pic { height: var(--pic); width: auto; flex: 0 0 auto; }
+      .pic line, .pic circle, .pic path { stroke: var(--text); stroke-width: 6; stroke-linecap: round; fill: none; }
+      .pic .base { stroke: #6b6f7a; }
+      .pic .part { opacity: 0; transition: opacity .25s; }
+      .pic .part.on { opacity: 1; }
+      .pic.lost .part { stroke: var(--bad); }
+      .cat { color: var(--gold); font: 700 .8rem/1 system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+      .word { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; max-width: 100%; }
+      .w { display: flex; gap: 5px; }
+      .ch { width: var(--chw); height: calc(var(--chw) * 1.25); border-bottom: 3px solid var(--muted); display: grid; place-items: center; font: 800 calc(var(--chw) * .8)/1 system-ui, sans-serif; text-transform: uppercase; }
+      .ch.miss { color: var(--bad); }
+      .ch.show { animation: pop .2s; }
+      .kb { width: 100%; max-width: 500px; display: grid; gap: 6px; touch-action: manipulation; }
+      .kr { display: flex; gap: 5px; justify-content: center; }
+      .key { appearance: none; border: 0; flex: 1 1 0; max-width: 44px; height: var(--keyh); border-radius: 6px; background: #4a4e5a; color: var(--text); font: 700 .95rem/1 system-ui, sans-serif; text-transform: uppercase; cursor: pointer; padding: 0; }
+      .key:focus-visible { outline: 2px solid var(--gold); }
+      .key.hit { background: #3f8f4f; color: #fff; }
+      .key.miss { background: #2a2d34; color: #6b6f7a; }
+      .key:disabled { cursor: default; }
+      .lives { font-variant-numeric: tabular-nums; }
+      @keyframes pop { 50% { transform: scale(1.2); } }
+      @media (prefers-reduced-motion: reduce) { .ch.show { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="back" href="/">&larr; Games</a>
+      <h1>Hangman</h1>
+      <button class="ghost" id="newBtn">New word</button>
+    </header>
+    <div class="bar">
+      <div class="stats"><span>Wins <b id="sW">0</b></span><span>Streak <b id="sS">0</b></span></div>
+      <div class="stats lives"><span>Misses left <b id="left">6</b></span></div>
+    </div>
+    <div class="stage" id="stage">
+      <svg class="pic" id="pic" viewBox="0 0 200 220" aria-hidden="true">
+        <line class="base" x1="20" y1="210" x2="140" y2="210"/>
+        <line class="base" x1="50" y1="210" x2="50" y2="15"/>
+        <line class="base" x1="47" y1="15" x2="140" y2="15"/>
+        <line class="base" x1="140" y1="15" x2="140" y2="40"/>
+        <circle class="part" cx="140" cy="62" r="22"/>
+        <line class="part" x1="140" y1="84" x2="140" y2="145"/>
+        <line class="part" x1="140" y1="100" x2="112" y2="125"/>
+        <line class="part" x1="140" y1="100" x2="168" y2="125"/>
+        <line class="part" x1="140" y1="145" x2="117" y2="185"/>
+        <line class="part" x1="140" y1="145" x2="163" y2="185"/>
+      </svg>
+      <div class="cat" id="cat"></div>
+      <div class="word" id="word" aria-live="polite"></div>
+      <div class="kb" id="kb" aria-label="Letters"></div>
+      <div class="overlay hidden" id="overlay">
+        <div class="panel"><h2 id="oTitle"></h2><p id="oMsg"></p><button class="btn" id="again">Next word</button></div>
+      </div>
+    </div>
+    <script>
+      (() => {
+        const WORDS = {
+          Animals: 'alligator buffalo butterfly camel cheetah chicken dolphin donkey elephant flamingo giraffe gorilla hamster hedgehog jaguar kangaroo koala leopard lobster monkey octopus ostrich panther parrot peacock penguin rabbit raccoon reindeer rhino scorpion shark squirrel tiger turtle walrus zebra',
+          Food: 'avocado bagel banana biscuit broccoli burrito cabbage carrot cheeseburger chocolate cinnamon coconut cookie cornbread cucumber cupcake doughnut dumpling garlic hotdog lasagna lemonade mango meatball muffin mushroom noodles oatmeal omelet pancake pineapple popcorn potato pretzel pumpkin sandwich spaghetti strawberry taco waffle watermelon',
+          Sports: 'baseball basketball bowling boxing cricket cycling football golf gymnastics hockey karate marathon rugby skateboard skiing snowboard soccer softball surfing swimming tennis volleyball wrestling',
+          Places: 'airport bakery beach castle desert garage hospital island jungle kitchen library mountain museum ocean playground restaurant school stadium supermarket theater village volcano',
+          Things: 'backpack balloon blanket bicycle calendar camera candle compass computer diamond envelope guitar hammer helmet keyboard ladder lantern magnet microphone notebook pillow pencil piano rocket scissors skateboard sneaker suitcase telescope trophy umbrella violin wallet whistle',
+          'Two words': 'ice cream|hot sauce|fire truck|video game|police car|movie night|rain coat|summer camp|road trip|swimming pool|birthday party|pizza slice|basketball court|parking lot|living room'
+        }
+        const $ = id => document.getElementById(id)
+        const wordEl = $('word'), kbEl = $('kb'), parts = [...document.querySelectorAll('.pic .part')]
+        const MAX = parts.length
+        let word, cat, guessed, misses, over, keys = {}, last = ''
+        let st = { wins: 0, streak: 0 }
+        try { st = Object.assign(st, JSON.parse(localStorage.getItem('hm.stats.v1') || '{}')) } catch {}
+
+        ;['qwertyuiop', 'asdfghjkl', 'zxcvbnm'].forEach(line => {
+          const kr = document.createElement('div'); kr.className = 'kr'
+          for (const ch of line) {
+            const k = document.createElement('button'); k.className = 'key'; k.textContent = ch
+            k.addEventListener('click', () => guess(ch)); keys[ch] = k; kr.appendChild(k)
+          }
+          kbEl.appendChild(kr)
+        })
+
+        function pick() {
+          const cats = Object.keys(WORDS)
+          let w, c
+          do { c = cats[Math.floor(Math.random() * cats.length)]; const list = WORDS[c].includes('|') ? WORDS[c].split('|') : WORDS[c].split(' '); w = list[Math.floor(Math.random() * list.length)] } while (w === last)
+          last = w; return [w, c]
+        }
+
+        function newGame() {
+          ;[word, cat] = pick()
+          guessed = new Set(); misses = 0; over = false
+          $('overlay').classList.add('hidden'); $('pic').classList.remove('lost')
+          $('cat').textContent = cat
+          for (const k in keys) { keys[k].className = 'key'; keys[k].disabled = false }
+          parts.forEach(p => p.classList.remove('on'))
+          $('sW').textContent = st.wins; $('sS').textContent = st.streak
+          wordEl.innerHTML = ''
+          for (const part of word.split(' ')) {
+            const w = document.createElement('div'); w.className = 'w'
+            for (const ch of part) { const s = document.createElement('span'); s.className = 'ch'; s.dataset.ch = ch; w.appendChild(s) }
+            wordEl.appendChild(w)
+          }
+          size(); update()
+        }
+
+        function update() {
+          $('left').textContent = MAX - misses
+          wordEl.querySelectorAll('.ch').forEach(s => {
+            const show = guessed.has(s.dataset.ch)
+            if (show && !s.textContent) { s.textContent = s.dataset.ch; s.classList.add('show') }
+          })
+          wordEl.setAttribute('aria-label', [...word].map(c => c === ' ' ? ' ' : guessed.has(c) ? c : 'blank').join(' '))
+        }
+
+        function guess(ch) {
+          if (over || guessed.has(ch)) return
+          guessed.add(ch)
+          const k = keys[ch]; k.disabled = true
+          if (word.includes(ch)) k.classList.add('hit')
+          else { k.classList.add('miss'); parts[misses].classList.add('on'); misses++ }
+          update()
+          const solved = [...word].every(c => c === ' ' || guessed.has(c))
+          if (solved) finish(true)
+          else if (misses >= MAX) finish(false)
+        }
+
+        function finish(won) {
+          over = true
+          if (won) { st.wins++; st.streak++ } else st.streak = 0
+          localStorage.setItem('hm.stats.v1', JSON.stringify(st))
+          $('sW').textContent = st.wins; $('sS').textContent = st.streak
+          if (!won) {
+            $('pic').classList.add('lost')
+            wordEl.querySelectorAll('.ch').forEach(s => { if (!s.textContent) { s.textContent = s.dataset.ch; s.classList.add('miss') } })
+          }
+          $('oTitle').textContent = won ? 'You got it!' : 'Out of misses'
+          $('oMsg').textContent = won ? (misses === 0 ? 'No misses at all!' : 'With ' + (MAX - misses) + ' misses to spare.') : 'The answer was ' + word.toUpperCase() + '.'
+          setTimeout(() => { $('overlay').classList.remove('hidden'); $('again').focus() }, 900)
+        }
+
+        function size() {
+          const s = $('stage').getBoundingClientRect()
+          const keyh = Math.max(40, Math.min(54, Math.floor(s.height * 0.09)))
+          kbEl.style.setProperty('--keyh', keyh + 'px')
+          const longest = Math.max(...(word || 'aaaaaaaaaa').split(' ').map(p => p.length))
+          const chw = Math.floor(Math.max(16, Math.min(36, (s.width - 20) / longest - 5)))
+          wordEl.style.setProperty('--chw', chw + 'px')
+          const lines = word && word.includes(' ') && chw * 1.25 * 2 > 0 ? 2 : 1
+          const pic = Math.floor(Math.max(90, Math.min(260, s.height - (keyh * 3 + 12) - lines * (chw * 1.25 + 6) - 60)))
+          $('pic').style.setProperty('--pic', pic + 'px')
+        }
+
+        $('newBtn').addEventListener('click', newGame)
+        $('again').addEventListener('click', newGame)
+        document.addEventListener('keydown', e => {
+          if (e.metaKey || e.ctrlKey || e.altKey) return
+          if (over) { if (e.key === 'Enter') { newGame(); e.preventDefault() } return }
+          if (/^[a-zA-Z]$/.test(e.key)) guess(e.key.toLowerCase())
+        })
+        addEventListener('resize', size)
+        newGame()
+      })()
+    </script>
+  </body>
+</html>

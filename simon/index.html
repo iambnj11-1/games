@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0c10" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/concretekings/favicon.svg" />
+    <title>Simon · Games by B</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0b0c10; --panel: #15171d; --line: #2a2d36; --text: #ece9e2; --muted: #9a9890; --gold: #e2b54a; --good: #7bd389; --bad: #e2574a; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+      body {
+        background: radial-gradient(1200px 600px at 50% -10%, #1d1f27 0%, var(--bg) 60%) fixed;
+        color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex; flex-direction: column; align-items: center; height: 100dvh;
+        padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+        user-select: none; -webkit-user-select: none;
+      }
+      header { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .back { color: var(--muted); text-decoration: none; font-size: .9rem; padding: 6px 0; white-space: nowrap; }
+      .back:hover, .back:focus-visible { color: var(--gold); }
+      h1 { font: 700 clamp(1.1rem, 5.5vw, 1.6rem)/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .03em; text-transform: uppercase; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .bar { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+      .stats { display: flex; gap: 14px; font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); }
+      .stats b { color: var(--text); }
+      .seg { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+      .seg button { appearance: none; border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; }
+      .seg button[aria-pressed="true"] { background: var(--gold); color: #17130a; }
+      .seg button:focus-visible { outline: 2px solid var(--text); }
+      .ghost { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 14px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+      .ghost:hover, .ghost:focus-visible, .ghost[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); outline: none; }
+      .stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; display: grid; place-items: center; }
+      .overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgba(11,12,16,.55); z-index: 5; }
+      .panel { background: rgba(21,23,29,.96); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; max-width: 300px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+      .panel h2 { margin: 0 0 6px; font: 700 1.6rem/1.1 Impact, "Arial Narrow Bold", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+      .panel p { margin: 0 0 14px; color: var(--muted); font-size: .92rem; }
+      .btn { appearance: none; border: 0; background: var(--gold); color: #17130a; font: 700 1rem/1 system-ui, sans-serif; padding: 12px 22px; border-radius: 999px; cursor: pointer; }
+      .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+      .hidden { display: none !important; }
+      .status { min-height: 1.4em; color: var(--muted); font-size: .95rem; text-align: center; margin: 8px 0 0; }
+      .ring { position: relative; width: var(--size); height: var(--size); display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--size) * .04); border-radius: 50%; padding: calc(var(--size) * .04); background: #08090c; box-shadow: 0 10px 30px rgba(0,0,0,.5); touch-action: manipulation; }
+      .pad { appearance: none; border: 0; padding: 0; cursor: pointer; filter: brightness(.55) saturate(.8); transition: filter .08s, transform .08s; outline: none; }
+      .pad:nth-child(1) { border-radius: 100% 8px 8px 8px; background: #3fae5a; }
+      .pad:nth-child(2) { border-radius: 8px 100% 8px 8px; background: #e2574a; }
+      .pad:nth-child(3) { border-radius: 8px 8px 8px 100%; background: #e2b54a; }
+      .pad:nth-child(4) { border-radius: 8px 8px 100% 8px; background: #3f7fe0; }
+      .pad.lit { filter: brightness(1.35) saturate(1.1); transform: scale(.985); }
+      .pad:focus-visible { box-shadow: inset 0 0 0 4px #fff; }
+      .pad:disabled { cursor: default; }
+      .hub { position: absolute; left: 50%; top: 50%; width: 38%; height: 38%; transform: translate(-50%, -50%); border-radius: 50%; background: var(--panel); border: calc(var(--size) * .025) solid #08090c; display: grid; place-items: center; text-align: center; }
+      .hub b { display: block; font: 700 calc(var(--size) * .12)/1 Impact, "Arial Narrow Bold", sans-serif; }
+      .hub span { font-size: calc(var(--size) * .035); color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
+      .hub .btn { padding: calc(var(--size) * .03) calc(var(--size) * .05); font-size: calc(var(--size) * .045); }
+      .ring.fail .pad { filter: brightness(.4) saturate(.3); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="back" href="/">&larr; Games</a>
+      <h1>Simon</h1>
+      <button class="ghost" id="soundBtn" aria-pressed="true">Sound on</button>
+    </header>
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Speed">
+        <button data-speed="normal">Normal</button>
+        <button data-speed="fast">Fast</button>
+      </div>
+      <div class="stats"><span>Best <b id="best">0</b></span></div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="ring" id="ring">
+        <button class="pad" data-i="0" aria-label="Green pad"></button>
+        <button class="pad" data-i="1" aria-label="Red pad"></button>
+        <button class="pad" data-i="2" aria-label="Yellow pad"></button>
+        <button class="pad" data-i="3" aria-label="Blue pad"></button>
+        <div class="hub" id="hub"></div>
+      </div>
+    </div>
+    <p class="status" id="status" aria-live="polite">Watch the pads light up, then repeat them in order.</p>
+    <script>
+      (() => {
+        const $ = id => document.getElementById(id)
+        const pads = [...document.querySelectorAll('.pad')], ring = $('ring'), hub = $('hub'), statusEl = $('status')
+        const FREQ = [329.63, 261.63, 220, 164.81]
+        const speedBtns = [...document.querySelectorAll('[data-speed]')]
+        let speed = localStorage.getItem('simon.speed') === 'fast' ? 'fast' : 'normal'
+        let sound = localStorage.getItem('simon.sound') !== 'off'
+        let seq = [], step = 0, state = 'idle', timers = [], ac, idleTimer
+        const bestKey = () => 'simon.best.' + speed
+        const best = () => Number(localStorage.getItem(bestKey()) || 0)
+
+        function tone(i, ms, wrong) {
+          if (!sound) return
+          try {
+            ac = ac || new (window.AudioContext || window.webkitAudioContext)()
+            if (ac.state === 'suspended') ac.resume()
+            const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime
+            o.type = wrong ? 'sawtooth' : 'triangle'
+            o.frequency.value = wrong ? 90 : FREQ[i]
+            g.gain.setValueAtTime(0.0001, t)
+            g.gain.exponentialRampToValueAtTime(0.25, t + 0.02)
+            g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000)
+            o.connect(g).connect(ac.destination); o.start(t); o.stop(t + ms / 1000 + 0.05)
+          } catch {}
+        }
+
+        function flash(i, ms) {
+          pads[i].classList.add('lit'); tone(i, ms)
+          timers.push(setTimeout(() => pads[i].classList.remove('lit'), ms))
+        }
+
+        function clear() { timers.forEach(clearTimeout); timers = []; clearTimeout(idleTimer); pads.forEach(p => p.classList.remove('lit')) }
+
+        function showHub() {
+          if (state === 'idle' || state === 'over') {
+            hub.innerHTML = '<div>' + (state === 'over' ? '<span>Score</span><b>' + (seq.length - 1) + '</b>' : '') + '<button class="btn" id="startBtn">' + (state === 'over' ? 'Again' : 'Start') + '</button></div>'
+            $('startBtn').addEventListener('click', start)
+          } else hub.innerHTML = '<div><span>Round</span><b>' + seq.length + '</b></div>'
+        }
+
+        function setPads(on) { pads.forEach(p => p.disabled = !on) }
+
+        function start() {
+          if (sound) try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume() } catch {}
+          clear(); seq = []; ring.classList.remove('fail')
+          next()
+        }
+
+        function next() {
+          seq.push(Math.floor(Math.random() * 4)); step = 0
+          state = 'show'; setPads(false); showHub()
+          statusEl.textContent = 'Watch…'
+          const base = speed === 'fast' ? 420 : 620
+          const on = Math.max(speed === 'fast' ? 160 : 230, base - seq.length * 22)
+          const gap = Math.round(on * 0.45)
+          seq.forEach((i, n) => timers.push(setTimeout(() => flash(i, on), 500 + n * (on + gap))))
+          timers.push(setTimeout(() => {
+            state = 'input'; setPads(true)
+            statusEl.textContent = 'Your turn: ' + seq.length + (seq.length === 1 ? ' pad' : ' pads')
+            armIdle()
+          }, 500 + seq.length * (on + gap)))
+        }
+
+        function armIdle() {
+          clearTimeout(idleTimer)
+          idleTimer = setTimeout(() => fail('Too slow!'), 6000)
+        }
+
+        function press(i) {
+          if (state !== 'input') return
+          flash(i, 220)
+          if (i !== seq[step]) return fail('Wrong pad!')
+          step++
+          if (step === seq.length) {
+            clearTimeout(idleTimer); state = 'wait'; setPads(false)
+            const score = seq.length
+            if (score > best()) { localStorage.setItem(bestKey(), score); $('best').textContent = score }
+            statusEl.textContent = 'Nice! Round ' + (score + 1) + ' next.'
+            timers.push(setTimeout(next, 700))
+          } else armIdle()
+        }
+
+        function fail(why) {
+          clear(); state = 'over'; setPads(false)
+          ring.classList.add('fail'); tone(0, 500, true)
+          const score = seq.length - 1
+          statusEl.textContent = why + ' You remembered ' + score + (score === 1 ? ' round.' : ' rounds.') + (score > 0 && score >= best() ? ' New best!' : '')
+          showHub()
+          setTimeout(() => { const b = $('startBtn'); b && b.focus() }, 50)
+        }
+
+        pads.forEach((p, i) => p.addEventListener('pointerdown', e => { e.preventDefault(); press(i) }))
+        pads.forEach((p, i) => p.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(i) } }))
+        document.addEventListener('keydown', e => {
+          if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
+          const map = { '1': 0, '2': 1, '3': 2, '4': 3, q: 0, w: 1, a: 2, s: 3, ArrowUp: 0, ArrowRight: 1, ArrowLeft: 2, ArrowDown: 3 }
+          const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
+          if (k in map && state === 'input') { press(map[k]); e.preventDefault() }
+          else if ((e.key === 'Enter' || e.key === ' ') && (state === 'idle' || state === 'over') && document.activeElement?.id !== 'startBtn') { start(); e.preventDefault() }
+        })
+        speedBtns.forEach(b => b.addEventListener('click', () => {
+          speed = b.dataset.speed; localStorage.setItem('simon.speed', speed)
+          speedBtns.forEach(x => x.setAttribute('aria-pressed', String(x === b)))
+          $('best').textContent = best()
+          clear(); state = 'idle'; seq = []; ring.classList.remove('fail'); setPads(false); showHub()
+          statusEl.textContent = 'Watch the pads light up, then repeat them in order.'
+        }))
+        $('soundBtn').addEventListener('click', () => {
+          sound = !sound; localStorage.setItem('simon.sound', sound ? 'on' : 'off'); syncSound()
+        })
+        function syncSound() { const b = $('soundBtn'); b.textContent = sound ? 'Sound on' : 'Sound off'; b.setAttribute('aria-pressed', String(sound)) }
+        function size() {
+          const s = $('stage').getBoundingClientRect()
+          ring.style.setProperty('--size', Math.floor(Math.max(220, Math.min(460, s.width - 16, s.height - 16))) + 'px')
+        }
+        speedBtns.forEach(x => x.setAttribute('aria-pressed', String(x.dataset.speed === speed)))
+        $('best').textContent = best(); syncSound(); setPads(false); showHub()
+        addEventListener('resize', size); size()
+      })()
+    </script>
+  </body>
+</html>

@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0c10" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/concretekings/favicon.svg" />
+    <title>Tic-Tac-Toe · Games by B</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0b0c10; --panel: #15171d; --line: #2a2d36; --text: #ece9e2; --muted: #9a9890; --gold: #e2b54a; --good: #7bd389; --bad: #e2574a; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+      body {
+        background: radial-gradient(1200px 600px at 50% -10%, #1d1f27 0%, var(--bg) 60%) fixed;
+        color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex; flex-direction: column; align-items: center; height: 100dvh;
+        padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+        user-select: none; -webkit-user-select: none;
+      }
+      header { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .back { color: var(--muted); text-decoration: none; font-size: .9rem; padding: 6px 0; white-space: nowrap; }
+      .back:hover, .back:focus-visible { color: var(--gold); }
+      h1 { font: 700 clamp(1.1rem, 5.5vw, 1.6rem)/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .03em; text-transform: uppercase; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .bar { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+      .stats { display: flex; gap: 14px; font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); }
+      .stats b { color: var(--text); }
+      .seg { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+      .seg button { appearance: none; border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; }
+      .seg button[aria-pressed="true"] { background: var(--gold); color: #17130a; }
+      .seg button:focus-visible { outline: 2px solid var(--text); }
+      .ghost { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 14px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+      .ghost:hover, .ghost:focus-visible, .ghost[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); outline: none; }
+      .stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; display: grid; place-items: center; }
+      .overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgba(11,12,16,.55); z-index: 5; }
+      .panel { background: rgba(21,23,29,.96); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; max-width: 300px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+      .panel h2 { margin: 0 0 6px; font: 700 1.6rem/1.1 Impact, "Arial Narrow Bold", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+      .panel p { margin: 0 0 14px; color: var(--muted); font-size: .92rem; }
+      .btn { appearance: none; border: 0; background: var(--gold); color: #17130a; font: 700 1rem/1 system-ui, sans-serif; padding: 12px 22px; border-radius: 999px; cursor: pointer; }
+      .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+      .hidden { display: none !important; }
+      .status { min-height: 1.4em; color: var(--muted); font-size: .95rem; text-align: center; margin: 8px 0 0; }
+      .board { display: grid; grid-template-columns: repeat(3, var(--cell)); grid-template-rows: repeat(3, var(--cell)); gap: 8px; background: var(--line); padding: 8px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.45); touch-action: manipulation; }
+      .sq { appearance: none; border: 0; border-radius: 10px; background: var(--panel); color: var(--text); display: grid; place-items: center; cursor: pointer; padding: 0; outline: none; }
+      .sq:focus-visible { box-shadow: inset 0 0 0 3px var(--gold); }
+      .sq:disabled { cursor: default; }
+      .sq svg { width: 62%; height: 62%; overflow: visible; }
+      .sq .x { stroke: var(--bad); }
+      .sq .o { stroke: var(--gold); }
+      .sq svg * { fill: none; stroke-width: 12; stroke-linecap: round; stroke-dasharray: 300; animation: draw .3s ease-out both; }
+      .sq.win { background: #262a33; box-shadow: inset 0 0 0 3px var(--text); }
+      @keyframes draw { from { stroke-dashoffset: 300; } to { stroke-dashoffset: 0; } }
+      @media (prefers-reduced-motion: reduce) { .sq svg * { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="back" href="/">&larr; Games</a>
+      <h1>Tic-Tac-Toe</h1>
+      <button class="ghost" id="newBtn">New game</button>
+    </header>
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Opponent">
+        <button data-mode="easy">CPU easy</button>
+        <button data-mode="hard">CPU hard</button>
+        <button data-mode="two">2 Players</button>
+      </div>
+      <div class="stats"><span>X <b id="sx">0</b></span><span>O <b id="so">0</b></span><span>Tie <b id="st">0</b></span></div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="board" id="board" role="grid" aria-label="Board"></div>
+      <div class="overlay hidden" id="overlay">
+        <div class="panel"><h2 id="oTitle"></h2><p id="oMsg"></p><button class="btn" id="again">Play again</button></div>
+      </div>
+    </div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <script>
+      (() => {
+        const $ = id => document.getElementById(id)
+        const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]
+        const X_SVG = '<svg viewBox="0 0 100 100"><path class="x" d="M15 15 L85 85 M85 15 L15 85"/></svg>'
+        const O_SVG = '<svg viewBox="0 0 100 100"><circle class="o" cx="50" cy="50" r="36"/></svg>'
+        const boardEl = $('board'), statusEl = $('status')
+        const modeBtns = [...document.querySelectorAll('[data-mode]')]
+        let mode = ['easy', 'hard', 'two'].includes(localStorage.getItem('ttt.mode')) ? localStorage.getItem('ttt.mode') : 'easy'
+        let cells, turn, over, starter = 'X', score = { X: 0, O: 0, T: 0 }, sqs = [], cpuTimer
+
+        for (let i = 0; i < 9; i++) {
+          const b = document.createElement('button')
+          b.className = 'sq'; b.setAttribute('aria-label', 'Square ' + (i + 1))
+          b.addEventListener('click', () => human(i))
+          boardEl.appendChild(b); sqs.push(b)
+        }
+
+        function winner(c) {
+          for (const l of LINES) if (c[l[0]] && c[l[0]] === c[l[1]] && c[l[0]] === c[l[2]]) return { p: c[l[0]], line: l }
+          return c.every(Boolean) ? { p: 'T' } : null
+        }
+
+        function newGame() {
+          clearTimeout(cpuTimer)
+          cells = Array(9).fill(''); turn = starter; over = false
+          $('overlay').classList.add('hidden')
+          modeBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)))
+          render(); update()
+          if (mode !== 'two' && turn === 'O') cpuTimer = setTimeout(cpu, 450)
+        }
+
+        function render() {
+          sqs.forEach((b, i) => {
+            const v = cells[i]
+            if (b.dataset.v !== v) { b.innerHTML = v === 'X' ? X_SVG : v === 'O' ? O_SVG : ''; b.dataset.v = v }
+            b.disabled = over || !!v
+            b.classList.remove('win')
+            b.setAttribute('aria-label', 'Square ' + (i + 1) + (v ? ', ' + v : ''))
+          })
+        }
+
+        function update() {
+          if (over) return
+          if (mode === 'two') statusEl.textContent = turn + "'s turn"
+          else statusEl.textContent = turn === 'X' ? 'Your turn (X)' : 'Computer is thinking…'
+        }
+
+        function human(i) {
+          if (over || cells[i]) return
+          if (mode !== 'two' && turn === 'O') return
+          place(i)
+          if (!over && mode !== 'two') cpuTimer = setTimeout(cpu, 380)
+        }
+
+        function place(i) {
+          cells[i] = turn
+          const w = winner(cells)
+          if (w) return finish(w)
+          turn = turn === 'X' ? 'O' : 'X'
+          render(); update()
+        }
+
+        function minimax(c, p, depth) {
+          const w = winner(c)
+          if (w) return w.p === 'O' ? 10 - depth : w.p === 'X' ? depth - 10 : 0
+          let best = p === 'O' ? -99 : 99
+          for (let i = 0; i < 9; i++) if (!c[i]) {
+            c[i] = p
+            const s = minimax(c, p === 'O' ? 'X' : 'O', depth + 1)
+            c[i] = ''
+            best = p === 'O' ? Math.max(best, s) : Math.min(best, s)
+          }
+          return best
+        }
+
+        function cpu() {
+          if (over) return
+          const free = cells.map((v, i) => v ? -1 : i).filter(i => i >= 0)
+          let pick
+          if (mode === 'easy') {
+            // Easy: takes a win, blocks half the time, otherwise random.
+            const find = p => free.find(i => { cells[i] = p; const w = winner(cells); cells[i] = ''; return w && w.p === p })
+            const win = find('O'), block = find('X')
+            if (win !== undefined) pick = win
+            else if (block !== undefined && Math.random() < 0.5) pick = block
+            else pick = free[Math.floor(Math.random() * free.length)]
+          } else {
+            let best = -99, bests = []
+            for (const i of free) {
+              cells[i] = 'O'
+              const s = minimax(cells, 'X', 0)
+              cells[i] = ''
+              if (s > best) { best = s; bests = [i] } else if (s === best) bests.push(i)
+            }
+            pick = bests[Math.floor(Math.random() * bests.length)]
+          }
+          place(pick)
+        }
+
+        function finish(w) {
+          over = true
+          score[w.p]++
+          $('sx').textContent = score.X; $('so').textContent = score.O; $('st').textContent = score.T
+          render()
+          if (w.line) w.line.forEach(i => sqs[i].classList.add('win'))
+          let title, msg
+          if (w.p === 'T') { title = "It's a tie"; msg = 'Nobody got three in a row.' }
+          else if (mode === 'two') { title = w.p + ' wins!'; msg = 'Three in a row.' }
+          else if (w.p === 'X') { title = 'You win!'; msg = mode === 'hard' ? 'You beat the hard computer!' : 'Three in a row.' }
+          else { title = 'Computer wins'; msg = 'Try again?' }
+          statusEl.textContent = title
+          $('oTitle').textContent = title; $('oMsg').textContent = msg
+          starter = starter === 'X' ? 'O' : 'X'
+          setTimeout(() => { if (over) { $('overlay').classList.remove('hidden'); $('again').focus() } }, 700)
+        }
+
+        function size() {
+          const st = $('stage').getBoundingClientRect()
+          const cell = Math.floor(Math.max(60, Math.min(130, (st.width - 32) / 3, (st.height - 32) / 3)))
+          boardEl.style.setProperty('--cell', cell + 'px')
+        }
+
+        modeBtns.forEach(b => b.addEventListener('click', () => {
+          mode = b.dataset.mode; localStorage.setItem('ttt.mode', mode)
+          score = { X: 0, O: 0, T: 0 }; $('sx').textContent = $('so').textContent = $('st').textContent = 0
+          starter = 'X'; newGame()
+        }))
+        $('newBtn').addEventListener('click', newGame)
+        $('again').addEventListener('click', newGame)
+        document.addEventListener('keydown', e => {
+          if (e.metaKey || e.ctrlKey || e.altKey) return
+          if (/^[1-9]$/.test(e.key)) { human(Number(e.key) - 1); e.preventDefault() }
+          else if (e.key === 'n' || e.key === 'N') newGame()
+          else if (e.key === 'Enter' && over) newGame()
+        })
+        addEventListener('resize', size)
+        size(); newGame()
+      })()
+    </script>
+  </body>
+</html>
