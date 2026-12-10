@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0c10" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/concretekings/favicon.svg" />
+    <title>Street Racer · Games by B</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0b0c10; --panel: #15171d; --line: #2a2d36; --text: #ece9e2; --muted: #9a9890; --gold: #e2b54a; --good: #7bd389; --bad: #e2574a; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+      body {
+        background: radial-gradient(1200px 600px at 50% -10%, #1d1f27 0%, var(--bg) 60%) fixed;
+        color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex; flex-direction: column; align-items: center; height: 100dvh;
+        padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+        user-select: none; -webkit-user-select: none;
+      }
+      header { width: 100%; max-width: 960px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .back { color: var(--muted); text-decoration: none; font-size: .9rem; padding: 6px 0; white-space: nowrap; }
+      .back:hover, .back:focus-visible { color: var(--gold); }
+      h1 { font: 700 clamp(1.1rem, 5.5vw, 1.6rem)/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .03em; text-transform: uppercase; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .bar { width: 100%; max-width: 960px; display: flex; align-items: center; justify-content: space-between; gap: 8px 10px; margin: 10px 0; flex-wrap: wrap; }
+      .stats { display: flex; gap: 12px; font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); }
+      .stats b { color: var(--text); }
+      .seg { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+      .seg button { appearance: none; border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+      .seg button[aria-pressed="true"] { background: var(--gold); color: #17130a; }
+      .seg button:focus-visible { outline: 2px solid var(--text); }
+      .ghost { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 14px; font: 600 .85rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+      .ghost:hover, .ghost:focus-visible { border-color: var(--gold); color: var(--gold); outline: none; }
+      .stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; max-width: 960px; border: 2px solid var(--line); border-radius: 12px; overflow: hidden; background: #0f1014; }
+      .stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+      .overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgba(11,12,16,.6); z-index: 5; padding: 10px; }
+      .panel { background: rgba(21,23,29,.97); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; max-width: 320px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+      .panel h2 { margin: 0 0 6px; font: 700 1.6rem/1.1 Impact, "Arial Narrow Bold", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+      .panel p { margin: 0 0 12px; color: var(--muted); font-size: .9rem; }
+      .panel .seg { justify-content: center; margin: 0 auto 14px; width: fit-content; }
+      .panel .label { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin: 0 0 6px; }
+      .btn { appearance: none; border: 0; background: var(--gold); color: #17130a; font: 700 1rem/1 system-ui, sans-serif; padding: 12px 22px; border-radius: 999px; cursor: pointer; }
+      .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+      .hidden { display: none !important; }
+      .status { min-height: 1.4em; color: var(--muted); font-size: .85rem; text-align: center; margin: 6px 0 0; }
+      .pad { position: absolute; bottom: 10px; z-index: 3; display: flex; gap: 10px; }
+      .pad.left { left: 10px; } .pad.right { right: 10px; }
+      .pad button { appearance: none; width: 68px; height: 68px; border-radius: 50%; border: 2px solid rgba(236,233,226,.35); background: rgba(21,23,29,.55); color: var(--text); font: 700 1.4rem/1 system-ui, sans-serif; touch-action: none; }
+      .pad button.on { background: rgba(226,181,74,.5); border-color: var(--gold); }
+      .pad button.brake { font-size: .8rem; letter-spacing: .04em; }
+      body:not(.touch) .pad { display: none; }
+      @media (hover: none) { .keyhint { display: none; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="back" href="/">&larr; Games</a>
+      <h1>Street Racer</h1>
+      <button class="ghost" id="pauseBtn">Pause</button>
+    </header>
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Mode">
+        <button data-mode="race">Race</button>
+        <button data-mode="time">Time trial</button>
+      </div>
+      <div class="stats"><span>Lap <b id="lap">-</b></span><span id="posWrap">Pos <b id="pos">-</b></span><span><b id="time">0:00.0</b></span></div>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="cv" aria-label="Race track"></canvas>
+      <div class="pad left"><button id="tL" aria-label="Steer left">&#9664;</button><button id="tR" aria-label="Steer right">&#9654;</button></div>
+      <div class="pad right"><button id="tB" class="brake" aria-label="Brake">BRAKE</button></div>
+      <div class="overlay" id="overlay">
+        <div class="panel">
+          <h2 id="oTitle">Street Racer</h2>
+          <p id="oMsg"></p>
+          <div id="trackPick">
+            <p class="label">Track</p>
+            <div class="seg" role="group" aria-label="Track" id="trackSeg"></div>
+          </div>
+          <button class="btn" id="go">Start</button>
+        </div>
+      </div>
+    </div>
+    <p class="status keyhint" id="status">Keys: &uarr; or W to drive, &darr; or S to brake, &larr; &rarr; or A D to steer. Controllers work too.</p>
+    <script>
+      (() => {
+        const $ = id => document.getElementById(id)
+        const cv = $('cv'), c = cv.getContext('2d'), stage = $('stage')
+        const LAPS = 3, W = 130, CAR_R = 13
+        const TRACKS = [
+          { name: 'City Loop', ground: '#24262d', look: 'block', pts: [[300,300],[1500,280],[1950,520],[1980,1000],[1620,1260],[1220,1020],[880,1300],[420,1240],[200,780]] },
+          { name: 'Harbor', ground: '#1d3b52', look: 'crate', pts: [[300,420],[900,260],[1500,430],[2100,300],[2380,780],[1960,1100],[2160,1520],[1500,1680],[900,1420],[420,1620],[180,1020]] },
+          { name: 'Hillside', ground: '#22402a', look: 'tree', pts: [[420,300],[1200,220],[1500,640],[1080,860],[1560,1150],[2020,920],[2260,1420],[1640,1820],[820,1720],[300,1320],[520,820]] },
+        ]
+        const COLORS = ['#e2b54a', '#e2574a', '#3f7fe0', '#7bd389']
+        let mode = localStorage.getItem('sr.mode') === 'time' ? 'time' : 'race'
+        let trackIx = Math.min(2, Number(localStorage.getItem('sr.track') || 0))
+        let T, cars, me, state = 'menu', last = 0, raceT = 0, countT = 0, keys = {}, touch = { l: false, r: false, b: false }, usedTouch = false, msg = '', msgT = 0
+        let dpr = 1, vw = 0, vh = 0, zoom = 1, cam = { x: 0, y: 0 }
+
+        // ---------- track geometry ----------
+        function buildTrack(def) {
+          // start/finish sits in the middle of the first straight
+          const P = [[(def.pts[0][0] + def.pts[1][0]) / 2, (def.pts[0][1] + def.pts[1][1]) / 2], ...def.pts.slice(1), def.pts[0]], raw = []
+          for (let i = 0; i < P.length; i++) {
+            const p0 = P[(i - 1 + P.length) % P.length], p1 = P[i], p2 = P[(i + 1) % P.length], p3 = P[(i + 2) % P.length]
+            const n = Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 6)
+            for (let s = 0; s < n; s++) {
+              const t = s / n, t2 = t * t, t3 = t2 * t
+              const f = (a, b, cc, d) => 0.5 * (2 * b + (-a + cc) * t + (2 * a - 5 * b + 4 * cc - d) * t2 + (-a + 3 * b - 3 * cc + d) * t3)
+              raw.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])])
+            }
+          }
+          // resample to even 12-unit steps
+          const pts = [raw[0]]; let acc = 0
+          for (let i = 1; i <= raw.length; i++) {
+            const a = raw[i - 1], b = raw[i % raw.length]
+            let d = Math.hypot(b[0] - a[0], b[1] - a[1]), ax = a[0], ay = a[1]
+            while (acc + d >= 12) {
+              const k = (12 - acc) / d; ax += (b[0] - ax) * k; ay += (b[1] - ay) * k
+              pts.push([ax, ay]); d = Math.hypot(b[0] - ax, b[1] - ay); acc = 0
+            }
+            acc += d
+          }
+          if (Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 6) pts.pop()
+          const N = pts.length, dir = []
+          for (let i = 0; i < N; i++) { const a = pts[(i - 1 + N) % N], b = pts[(i + 1) % N]; dir.push(Math.atan2(b[1] - a[1], b[0] - a[0])) }
+          let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9
+          for (const [x, y] of pts) { minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y) }
+          const path = new Path2D(); pts.forEach(([x, y], i) => i ? path.lineTo(x, y) : path.moveTo(x, y)); path.closePath()
+          // scenery placed well away from the road
+          let seed = 7 + def.pts.length; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+          const deco = []
+          for (let k = 0; k < 900 && deco.length < 160; k++) {
+            const x = minX - 260 + rnd() * (maxX - minX + 520), y = minY - 260 + rnd() * (maxY - minY + 520)
+            let d = 1e9; for (let i = 0; i < N; i += 3) d = Math.min(d, Math.hypot(pts[i][0] - x, pts[i][1] - y))
+            if (d > W / 2 + 60) deco.push({ x, y, s: 0.7 + rnd() * 0.8, r: rnd() })
+          }
+          return { ...def, pts, dir, N, path, deco, box: { minX: minX - 320, minY: minY - 320, maxX: maxX + 320, maxY: maxY + 320 } }
+        }
+        function nearest(x, y, hint) {
+          const N = T.N; let best = hint, bd = 1e12
+          const scan = (from, to) => { for (let j = from; j <= to; j++) { const i = (j + N) % N, dx = T.pts[i][0] - x, dy = T.pts[i][1] - y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = i } } }
+          if (hint == null) scan(0, N - 1); else { scan(hint - 25, hint + 25); if (bd > (W * 1.5) ** 2) scan(0, N - 1) }
+          return { i: best, d: Math.sqrt(bd) }
+        }
+
+        // ---------- cars ----------
+        function makeCar(slot, ai) {
+          const N = T.N, row = Math.floor(slot / 2), side = slot % 2 ? 1 : -1
+          const i = (N - 4 - row * 5) % N, a = T.dir[i]
+          const nx = -Math.sin(a), ny = Math.cos(a)
+          return {
+            x: T.pts[i][0] + nx * side * 26, y: T.pts[i][1] + ny * side * 26, a, vx: 0, vy: 0,
+            color: COLORS[slot], ai, idx: i, lap: 0, half: true, done: false, finishT: 0, lapStart: 0, best: 0, lastLap: 0,
+            lane: (slot - 1.5) * 18, skill: [1, 0.93, 0.965, 0.9][slot], wrongT: 0, off: false,
+          }
+        }
+        function progress(cr) { const N = T.N; return cr.lap * N + (cr.idx > N * 0.6 && !cr.half ? cr.idx - N : cr.idx) }
+
+        function drive(cr, thr, brk, steer, dt) {
+          const fx = Math.cos(cr.a), fy = Math.sin(cr.a)
+          let fwd = cr.vx * fx + cr.vy * fy, lat = -cr.vx * fy + cr.vy * fx
+          const n = nearest(cr.x, cr.y, cr.idx); cr.off = n.d > W / 2 + 4
+          const max = cr.off ? 170 : 430 * (cr.ai ? cr.skill : 1)
+          if (thr > 0) fwd += (fwd < max ? 330 : -200) * thr * dt
+          if (brk > 0) fwd -= (fwd > 0 ? 620 : 220) * brk * dt
+          if (fwd < -130) fwd = -130
+          fwd *= Math.exp(-(cr.off ? 1.6 : 0.35) * dt)
+          if (!thr && !brk && Math.abs(fwd) < 6) fwd = 0
+          const turnK = Math.max(-1, Math.min(1, fwd / 140))
+          cr.a += steer * 2.7 * turnK * dt * (1 - Math.min(0.35, Math.abs(fwd) / 1400))
+          lat *= Math.exp(-(cr.off ? 6 : 9) * dt)
+          const nfx = Math.cos(cr.a), nfy = Math.sin(cr.a)
+          cr.vx = nfx * fwd - nfy * lat; cr.vy = nfy * fwd + nfx * lat
+          cr.x += cr.vx * dt; cr.y += cr.vy * dt
+          const b = T.box
+          if (cr.x < b.minX) { cr.x = b.minX; cr.vx = Math.abs(cr.vx) * 0.3 } if (cr.x > b.maxX) { cr.x = b.maxX; cr.vx = -Math.abs(cr.vx) * 0.3 }
+          if (cr.y < b.minY) { cr.y = b.minY; cr.vy = Math.abs(cr.vy) * 0.3 } if (cr.y > b.maxY) { cr.y = b.maxY; cr.vy = -Math.abs(cr.vy) * 0.3 }
+          // lap tracking
+          const N = T.N, prev = cr.idx; cr.idx = nearest(cr.x, cr.y, cr.idx).i
+          if (cr.idx > N * 0.4 && cr.idx < N * 0.6) cr.half = true
+          if (prev > N * 0.85 && cr.idx < N * 0.15 && cr.half) {
+            cr.half = false
+            if (cr.lap > 0) { cr.lastLap = raceT - cr.lapStart; if (!cr.best || cr.lastLap < cr.best) cr.best = cr.lastLap; if (cr === me) lapDone() }
+            cr.lap++; cr.lapStart = raceT
+            if (mode === 'race' && cr.lap > LAPS && !cr.done) { cr.done = true; cr.finishT = raceT; if (cr === me) finish() }
+          }
+          // wrong way
+          let da = cr.a - T.dir[cr.idx]; da = Math.atan2(Math.sin(da), Math.cos(da))
+          cr.wrongT = Math.abs(da) > 2 && fwd > 40 ? cr.wrongT + dt : 0
+        }
+        function aiDrive(cr, dt) {
+          const N = T.N, sp = Math.hypot(cr.vx, cr.vy)
+          if (cr.done) { drive(cr, 0, 0.6, 0, dt); return }
+          const look = Math.round(5 + sp / 32), ti = (cr.idx + look) % N, a = T.dir[ti]
+          const tx = T.pts[ti][0] - Math.sin(a) * cr.lane, ty = T.pts[ti][1] + Math.cos(a) * cr.lane
+          let want = Math.atan2(ty - cr.y, tx - cr.x) - cr.a; want = Math.atan2(Math.sin(want), Math.cos(want))
+          let bend = T.dir[(cr.idx + look + 18) % N] - T.dir[cr.idx]; bend = Math.abs(Math.atan2(Math.sin(bend), Math.cos(bend)))
+          let target = 430 * cr.skill * (1 - Math.min(0.45, bend * 0.38))
+          // gentle catch-up so races stay close
+          if (me && mode === 'race') { const gap = progress(cr) - progress(me); target *= gap > 40 ? 0.93 : gap < -60 ? 1.06 : 1 }
+          const fwd = cr.vx * Math.cos(cr.a) + cr.vy * Math.sin(cr.a)
+          drive(cr, fwd < target ? 1 : 0, fwd > target + 25 ? 0.7 : 0, Math.max(-1, Math.min(1, want * 2.6)), dt)
+        }
+        function bump() {
+          for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
+            const a = cars[i], b = cars[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy)
+            if (d > 0 && d < CAR_R * 2) {
+              const nx = dx / d, ny = dy / d, push = (CAR_R * 2 - d) / 2
+              a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push
+              const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny
+              if (rel < 0) { const k = rel * 0.8; a.vx += nx * k; a.vy += ny * k; b.vx -= nx * k; b.vy -= ny * k }
+            }
+          }
+        }
+
+        // ---------- game flow ----------
+        function fmt(ms) { if (!ms) return '-'; const s = ms / 1000, m = Math.floor(s / 60); return m + ':' + (s - m * 60).toFixed(1).padStart(4, '0') }
+        function bestKey() { return 'sr.best.' + trackIx }
+        function start() {
+          T = buildTrack(TRACKS[trackIx])
+          cars = mode === 'race' ? [0, 1, 2, 3].map(s => makeCar(s, s > 0)) : [makeCar(0, false)]
+          if (mode === 'time') { const t = cars[0], N = T.N; t.idx = N - 3; t.x = T.pts[t.idx][0]; t.y = T.pts[t.idx][1]; t.a = T.dir[t.idx] }
+          me = cars[0]; raceT = 0; countT = 3000; state = 'count'
+          $('overlay').classList.add('hidden'); $('pauseBtn').textContent = 'Pause'; last = performance.now(); hud()
+        }
+        function lapDone() {
+          if (mode !== 'time') return
+          const best = Number(localStorage.getItem(bestKey()) || 0)
+          if (!best || me.lastLap < best) { localStorage.setItem(bestKey(), Math.round(me.lastLap)); flash('New best lap! ' + fmt(me.lastLap)) }
+          else flash('Lap ' + fmt(me.lastLap))
+        }
+        function flash(t) { msg = t; msgT = 2200 }
+        function finish() {
+          state = 'over'
+          const place = cars.filter(x => x.done && x.finishT <= me.finishT).length
+          const words = ['', '1st place!', '2nd place', '3rd place', '4th place']
+          const wins = Number(localStorage.getItem('sr.wins') || 0) + (place === 1 ? 1 : 0)
+          if (place === 1) localStorage.setItem('sr.wins', wins)
+          $('oTitle').textContent = words[place]
+          $('oMsg').textContent = 'Time ' + fmt(me.finishT) + ' · best lap ' + fmt(me.best) + ' · race wins ' + wins
+          $('go').textContent = 'Race again'; $('trackPick').classList.remove('hidden'); $('overlay').classList.remove('hidden'); $('go').focus()
+        }
+        function pause(p) {
+          if (!['play', 'count', 'paused'].includes(state)) return
+          if (p) { pause.prev = state; state = 'paused'; $('pauseBtn').textContent = 'Resume'; $('oTitle').textContent = 'Paused'; $('oMsg').textContent = mode === 'time' ? 'Best lap ' + fmt(Number(localStorage.getItem(bestKey()) || 0)) : 'Lap ' + Math.max(1, me.lap) + ' of ' + LAPS; $('go').textContent = 'Resume'; $('trackPick').classList.add('hidden'); $('overlay').classList.remove('hidden') }
+          else { state = pause.prev || 'play'; $('pauseBtn').textContent = 'Pause'; $('overlay').classList.add('hidden'); last = performance.now() }
+        }
+        function menu() {
+          state = 'menu'; T = buildTrack(TRACKS[trackIx]); cars = []; me = null
+          $('oTitle').textContent = 'Street Racer'; $('go').textContent = 'Start'; $('trackPick').classList.remove('hidden')
+          $('oMsg').textContent = mode === 'race' ? '3 laps against 3 computer drivers. Stay on the road: going off it slows you right down.' : 'Just you and the clock. Drive as many laps as you like and beat your best lap.'
+          $('overlay').classList.remove('hidden'); hud()
+        }
+        function hud() {
+          $('posWrap').classList.toggle('hidden', mode === 'time')
+          if (!me) { $('lap').textContent = '-'; $('pos').textContent = '-'; $('time').textContent = mode === 'time' ? 'Best ' + fmt(Number(localStorage.getItem(bestKey()) || 0)) : '0:00.0'; return }
+          $('lap').textContent = mode === 'race' ? Math.min(LAPS, Math.max(1, me.lap)) + '/' + LAPS : Math.max(1, me.lap)
+          if (mode === 'race') { const order = [...cars].sort((a, b) => (b.done - a.done) || (a.done ? a.finishT - b.finishT : progress(b) - progress(a))); $('pos').textContent = (order.indexOf(me) + 1) + '/' + cars.length }
+          $('time').textContent = mode === 'time' ? fmt(me.lap > 0 ? raceT - me.lapStart : 0) : fmt(raceT)
+        }
+
+        // ---------- input ----------
+        function readInput() {
+          let thr = 0, brk = 0, steer = 0
+          if (keys.ArrowUp || keys.w) thr = 1
+          if (keys.ArrowDown || keys.s || keys[' ']) brk = 1
+          if (keys.ArrowLeft || keys.a) steer -= 1
+          if (keys.ArrowRight || keys.d) steer += 1
+          if (usedTouch) { if (!brk) thr = 1; if (touch.b) { brk = 1; thr = 0 } if (touch.l) steer -= 1; if (touch.r) steer += 1 }
+          for (const gp of navigator.getGamepads ? navigator.getGamepads() : []) {
+            if (!gp) continue
+            const ax = gp.axes[0] || 0, B = i => gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.2), V = i => gp.buttons[i] ? gp.buttons[i].value : 0
+            if (Math.abs(ax) > 0.15) steer = ax
+            if (B(14)) steer = -1; if (B(15)) steer = 1
+            if (B(0) || B(7)) thr = Math.max(thr, V(7) || 1)
+            if (B(1) || B(2) || B(6)) brk = Math.max(brk, V(6) || 1)
+            if (B(9) && !readInput.startHeld) { if (state === 'play' || state === 'count') pause(true); else if (state === 'paused') pause(false); else start() }
+            readInput.startHeld = B(9)
+          }
+          return { thr, brk, steer: Math.max(-1, Math.min(1, steer)) }
+        }
+        const held = (el, k) => {
+          const on = e => { e.preventDefault(); touch[k] = true; el.classList.add('on') }, off = e => { e.preventDefault(); touch[k] = false; el.classList.remove('on') }
+          el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); on(e) }); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('lostpointercapture', off)
+        }
+        held($('tL'), 'l'); held($('tR'), 'r'); held($('tB'), 'b')
+        function useTouch() { usedTouch = true; document.body.classList.add('touch') }
+        if (matchMedia('(hover: none)').matches) useTouch()
+        addEventListener('touchstart', useTouch, { passive: true, once: true })
+        document.addEventListener('keydown', e => {
+          if (e.metaKey || e.ctrlKey || e.altKey) return
+          const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
+          keys[k] = true
+          if (k.startsWith('Arrow') || k === ' ') e.preventDefault()
+          if (['ArrowUp', 'w', 'ArrowDown', 's', 'ArrowLeft', 'a', 'ArrowRight', 'd'].includes(k) && usedTouch && !matchMedia('(hover: none)').matches) { usedTouch = false; document.body.classList.remove('touch') }
+          if (k === 'Enter' && (state === 'menu' || state === 'over') && document.activeElement !== $('go')) { start(); e.preventDefault() }
+          if (k === 'p' || k === 'Escape') pause(state === 'play' || state === 'count')
+        })
+        document.addEventListener('keyup', e => { keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false })
+        $('go').addEventListener('click', () => state === 'paused' ? pause(false) : start())
+        $('pauseBtn').addEventListener('click', () => state === 'paused' ? pause(false) : pause(true))
+        const modeBtns = [...document.querySelectorAll('[data-mode]')]
+        modeBtns.forEach(b => b.addEventListener('click', () => { mode = b.dataset.mode; localStorage.setItem('sr.mode', mode); syncButtons(); menu() }))
+        TRACKS.forEach((t, i) => { const b = document.createElement('button'); b.textContent = t.name; b.addEventListener('click', () => { trackIx = i; localStorage.setItem('sr.track', i); syncButtons(); if (state === 'menu' || state === 'over') { T = buildTrack(TRACKS[i]); hud() } }); $('trackSeg').appendChild(b) })
+        function syncButtons() {
+          modeBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)))
+          ;[...$('trackSeg').children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === trackIx)))
+        }
+        document.addEventListener('visibilitychange', () => { if (document.hidden && (state === 'play' || state === 'count')) pause(true) })
+
+        // ---------- loop ----------
+        function update(dt) {
+          if (msgT > 0) msgT -= dt * 1000
+          if (state === 'count') { countT -= dt * 1000; if (countT <= 0) { state = 'play'; flash('GO!') } return }
+          if (state !== 'play') return
+          raceT += dt * 1000
+          const inp = readInput()
+          for (let s = 0; s < 2; s++) {
+            const h = dt / 2
+            if (!me.ai) drive(me, inp.thr, inp.brk, inp.steer, h)
+            for (const cr of cars) if (cr.ai) aiDrive(cr, h)
+            bump()
+          }
+          hud()
+        }
+        function size() {
+          const r = stage.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1)
+          vw = r.width; vh = r.height; cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr)
+          zoom = Math.max(0.55, Math.min(1.25, Math.min(vw, vh * 1.3) / 470))
+        }
+        function drawCar(cr) {
+          c.save(); c.translate(cr.x, cr.y); c.rotate(cr.a)
+          c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.roundRect(-14, -7, 32, 18, 5); c.fill()
+          c.fillStyle = '#111'; for (const [x, y] of [[-10, -10], [6, -10], [-10, 7], [6, 7]]) c.fillRect(x, y, 7, 3)
+          c.fillStyle = cr.color; c.beginPath(); c.roundRect(-16, -8.5, 32, 17, 5); c.fill()
+          c.fillStyle = 'rgba(15,16,20,.85)'; c.beginPath(); c.roundRect(-2, -6.5, 9, 13, 2); c.fill()
+          c.fillStyle = 'rgba(15,16,20,.6)'; c.fillRect(-12, -5.5, 5, 11)
+          c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(-15, -1.5, 30, 3)
+          c.fillStyle = '#fff6c8'; c.fillRect(13, -7, 3, 4); c.fillRect(13, 3, 3, 4)
+          c.restore()
+        }
+        function drawDeco(d) {
+          if (T.look === 'tree') { c.fillStyle = '#183021'; c.beginPath(); c.arc(d.x + 4, d.y + 5, 22 * d.s, 0, 7); c.fill(); c.fillStyle = d.r > 0.5 ? '#2f6b3d' : '#3b7d47'; c.beginPath(); c.arc(d.x, d.y, 22 * d.s, 0, 7); c.fill() }
+          else if (T.look === 'block') { const w = 50 + 60 * d.s, h = 40 + 50 * d.r; c.fillStyle = '#15161b'; c.fillRect(d.x - w / 2 + 6, d.y - h / 2 + 6, w, h); c.fillStyle = d.r > 0.5 ? '#343844' : '#2d303a'; c.fillRect(d.x - w / 2, d.y - h / 2, w, h); c.fillStyle = 'rgba(226,181,74,.5)'; for (let i = 0; i < 4; i++) c.fillRect(d.x - w / 2 + 8 + i * (w - 16) / 4, d.y - 4, 6, 6) }
+          else { const s = 26 * d.s; c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(d.x - s / 2 + 5, d.y - s / 2 + 5, s * 1.6, s); c.fillStyle = ['#a35a3a', '#3f7fe0', '#7a8a3a', '#c9a43a'][Math.floor(d.r * 4)]; c.fillRect(d.x - s / 2, d.y - s / 2, s * 1.6, s); c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = 2; c.strokeRect(d.x - s / 2, d.y - s / 2, s * 1.6, s) }
+        }
+        function draw() {
+          c.setTransform(dpr, 0, 0, dpr, 0, 0)
+          c.fillStyle = T.ground; c.fillRect(0, 0, vw, vh)
+          let fx = T.pts[0][0], fy = T.pts[0][1]
+          if (me) { const sp = 0.28; fx = me.x + me.vx * sp; fy = me.y + me.vy * sp }
+          else { const t = performance.now() / 9000, i = Math.floor(t * T.N) % T.N; fx = T.pts[i][0]; fy = T.pts[i][1] }
+          cam.x += (fx - cam.x) * (me ? 0.12 : 0.05); cam.y += (fy - cam.y) * (me ? 0.12 : 0.05)
+          if (!cam.init) { cam.x = fx; cam.y = fy; cam.init = true }
+          c.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * (vw / 2 - cam.x * zoom), dpr * (vh / 2 - cam.y * zoom))
+          const hw = vw / zoom / 2 + 80, hh = vh / zoom / 2 + 80
+          for (const d of T.deco) if (Math.abs(d.x - cam.x) < hw && Math.abs(d.y - cam.y) < hh) drawDeco(d)
+          c.lineJoin = 'round'; c.lineCap = 'round'
+          c.strokeStyle = '#ece9e2'; c.lineWidth = W + 14; c.stroke(T.path)
+          c.lineCap = 'butt'; c.strokeStyle = '#c9402f'; c.setLineDash([22, 22]); c.stroke(T.path); c.setLineDash([]); c.lineCap = 'round'
+          c.strokeStyle = '#3a3c44'; c.lineWidth = W; c.stroke(T.path)
+          c.strokeStyle = 'rgba(236,233,226,.35)'; c.lineWidth = 3; c.setLineDash([26, 30]); c.stroke(T.path); c.setLineDash([])
+          // checkered start line
+          const s0 = T.pts[0], a0 = T.dir[0], nx = -Math.sin(a0), ny = Math.cos(a0)
+          c.save(); c.translate(s0[0], s0[1]); c.rotate(a0)
+          for (let r = 0; r < 2; r++) for (let k = 0; k < 13; k++) { c.fillStyle = (r + k) % 2 ? '#111' : '#fff'; c.fillRect(-10 + r * 10, -W / 2 + k * (W / 13), 10, W / 13) }
+          c.restore()
+          for (const cr of cars) if (cr !== me) drawCar(cr)
+          if (me) drawCar(me)
+          // screen-space HUD
+          c.setTransform(dpr, 0, 0, dpr, 0, 0)
+          drawMap()
+          c.textAlign = 'center'; c.textBaseline = 'middle'
+          if (state === 'count' || (state === 'paused' && pause.prev === 'count')) { const n = Math.ceil(countT / 1000); c.font = '700 84px Impact, "Arial Narrow Bold", sans-serif'; c.fillStyle = '#e2b54a'; c.strokeStyle = '#0b0c10'; c.lineWidth = 6; c.strokeText(n, vw / 2, vh * 0.38); c.fillText(n, vw / 2, vh * 0.38) }
+          if (me && me.wrongT > 1 && state === 'play') banner('WRONG WAY', '#e2574a')
+          else if (msgT > 0 && state === 'play') banner(msg, '#e2b54a')
+          if (me && me.off && state === 'play' && !msgT) { c.font = '600 13px system-ui, sans-serif'; c.fillStyle = 'rgba(236,233,226,.7)'; c.fillText('Off the road: slow!', vw / 2, vh * 0.22) }
+          if (me && state === 'play') { const sp = Math.round(Math.hypot(me.vx, me.vy) / 4); c.textAlign = 'left'; c.font = '700 22px Impact, "Arial Narrow Bold", sans-serif'; c.fillStyle = '#ece9e2'; c.fillText(sp + ' mph', 12, 22) }
+        }
+        function banner(t, col) { c.font = '700 40px Impact, "Arial Narrow Bold", sans-serif'; c.lineWidth = 5; c.strokeStyle = '#0b0c10'; c.fillStyle = col; c.strokeText(t, vw / 2, vh * 0.3); c.fillText(t, vw / 2, vh * 0.3) }
+        function drawMap() {
+          const b = T.box, mw = Math.min(110, vw * 0.28), k = mw / (b.maxX - b.minX - 400), mh = (b.maxY - b.minY - 400) * k
+          const ox = vw - mw - 10, oy = 10
+          c.fillStyle = 'rgba(11,12,16,.6)'; c.beginPath(); c.roundRect(ox - 6, oy - 6, mw + 12, mh + 12, 8); c.fill()
+          c.save(); c.translate(ox - (b.minX + 200) * k, oy - (b.minY + 200) * k); c.scale(k, k)
+          c.strokeStyle = 'rgba(236,233,226,.55)'; c.lineWidth = 3 / k * 1.4; c.stroke(T.path)
+          for (const cr of cars) { c.fillStyle = cr.color; c.beginPath(); c.arc(cr.x, cr.y, (cr === me ? 4.5 : 3.5) / k, 0, 7); c.fill() }
+          c.restore()
+        }
+        function loop(t) {
+          const dt = Math.min(0.04, (t - last) / 1000); last = t
+          update(dt); draw(); requestAnimationFrame(loop)
+        }
+        window.__sr = { get cars() { return cars }, get state() { return state }, get T() { return T }, start, setAi(v) { me.ai = v } }
+        addEventListener('resize', size)
+        syncButtons(); size(); menu(); requestAnimationFrame(t => { last = t; loop(t) })
+      })()
+    </script>
+    <script src="/feedback.js" defer></script>
+  </body>
+</html>

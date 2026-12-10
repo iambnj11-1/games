@@ -10,6 +10,8 @@ All of B's browser games, served at **https://games.bnjcs.xyz**. Each game lives
 | `memory/` | `/memory/` | Memory card matching, one HTML file |
 | `dominoes/` | `/dominoes/` | Dominoes vs the computer, one HTML file |
 | `whos-the-rat/` | `/whos-the-rat/` | Online social-deduction party game, 4 to 8 players (needs `worker/`) |
+| `street-racer/` | `/street-racer/` | Top-down car racing: 3 laps vs 3 computer cars, or time trial. One HTML file |
+| `rooftop-rumble/` | `/rooftop-rumble/` | Cartoon 1-on-1 fighting, vs computer or 2 players on one device. One HTML file |
 
 Files at the root:
 - `index.html`: the games menu (big featured card for Concrete Kings, a "Quick games" section for the small ones)
