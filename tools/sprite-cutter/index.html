@@ -125,6 +125,13 @@
               <option value="128">128 px</option>
               <option value="64">64 px</option>
             </select></label>
+          <label class="check" style="justify-content:space-between">File type
+            <select id="fmt">
+              <option value="webp">WebP (smaller, for the web)</option>
+              <option value="png">PNG</option>
+            </select></label>
+          <label class="row" id="qRow">WebP quality <output id="qOut">90</output>
+            <input type="range" id="quality" min="50" max="100" value="90" /></label>
           <label class="check"><input type="checkbox" id="sheetOut" /> Also make one combined spritesheet + JSON</label>
           <div class="bar" style="margin-top:8px">
             <button class="btn" id="zipBtn" disabled>Download all (zip)</button>
@@ -140,7 +147,7 @@
               <li>Look at the big preview: the background should be gone (checker pattern).</li>
               <li>If some background is left, press <b>Pick from picture</b> and click it, or move <b>How much background to remove</b>.</li>
               <li>Type a name under each sprite. Untick any you don't want.</li>
-              <li>Press <b>Download all (zip)</b>. Unzip it and put the PNGs in your game.</li>
+              <li>Press <b>Download all (zip)</b>. Unzip it and put the pictures in your game.</li>
             </ol>
           </details>
           <details>
@@ -549,11 +556,13 @@
       const cx = c.getContext('2d'); cx.imageSmoothingQuality = 'high'; cx.drawImage(it.canvas, 0, 0, c.width, c.height)
       return c
     }
-    const toPng = c => new Promise(ok => c.toBlob(b => b.arrayBuffer().then(a => ok(new Uint8Array(a))), 'image/png'))
+    // WebP keeps transparency. A browser that can't make WebP (older Safari) hands back PNG instead: we notice and name files .png.
+    const encode = (c, fmt, q) => new Promise(ok => c.toBlob(b => b.arrayBuffer().then(a => ok({ data: new Uint8Array(a), ext: b.type === 'image/webp' ? 'webp' : 'png' })), 'image/' + fmt, q))
     const cleanName = s => (s || 'sprite').trim().replace(/\.png$/i, '').replace(/[^\w\- ]+/g, '').replace(/\s+/g, '_') || 'sprite'
 
     async function download() {
-      const max = +$('maxSize').value
+      const max = +$('maxSize').value, fmt = $('fmt').value, q = +$('quality').value / 100
+      let fellBack = false
       const chosen = allItems().filter(it => it.st.on)
       if (!chosen.length) return
       status('Packing…')
@@ -563,12 +572,16 @@
         while (used.has(n.toLowerCase())) n = cleanName(it.st.name) + '_' + k++
         used.add(n.toLowerCase())
         const c = sized(it, max)
-        files.push({ name: n + '.png', data: await toPng(c) })
+        const e = await encode(c, fmt, q)
+        if (e.ext !== fmt) fellBack = true
+        files.push({ name: n + '.' + e.ext, data: e.data })
         frames.push({ name: n, c })
       }
       if ($('sheetOut').checked) {
         const { canvas, json } = packSheet(frames)
-        files.push({ name: 'spritesheet.png', data: await toPng(canvas) })
+        const e = await encode(canvas, fmt, q)
+        json.meta.image = 'spritesheet.' + e.ext
+        files.push({ name: json.meta.image, data: e.data })
         files.push({ name: 'spritesheet.json', data: new TextEncoder().encode(JSON.stringify(json, null, 2)) })
       }
       const zip = makeZip(files)
@@ -577,7 +590,7 @@
       a.href = URL.createObjectURL(zip); a.download = base + '_sprites.zip'
       document.body.appendChild(a); a.click(); a.remove()
       setTimeout(() => URL.revokeObjectURL(a.href), 10000)
-      status(`Saved ${chosen.length} sprite${chosen.length > 1 ? 's' : ''}${$('sheetOut').checked ? ' + spritesheet' : ''}.`)
+      status(`Saved ${chosen.length} sprite${chosen.length > 1 ? 's' : ''}${$('sheetOut').checked ? ' + spritesheet' : ''}${fellBack ? '. This browser cannot make WebP, so they are PNG (try Chrome or Edge).' : '.'}`)
     }
 
     // shelf packing; JSON in the common "hash" format (works with Phaser, PixiJS, TexturePacker readers)
@@ -683,6 +696,8 @@
     $('allOn').onclick = () => { allItems().forEach(i => i.st.on = true); renderPreview(); renderItems() }
     $('allOff').onclick = () => { allItems().forEach(i => i.st.on = false); renderPreview(); renderItems() }
     $('zipBtn').onclick = download
+    const fmtUi = () => { $('qRow').hidden = $('fmt').value !== 'webp'; $('qOut').textContent = $('quality').value }
+    $('fmt').onchange = fmtUi; $('quality').oninput = fmtUi; fmtUi()
     // test hook for automated checks
     window.__sc = { S, addFiles, settings, processSheet, makeZip, packSheet }
     renderKeys()

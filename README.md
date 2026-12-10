@@ -35,7 +35,7 @@ Files at the root:
 
 ## Tools (not on the menu)
 - `tools/` is served at `/tools/` (a small list page). Not linked from the games menu; noindex like the rest of the site.
-- `tools/sprite-cutter/index.html`: **Sprite Cutter**. Drop an AI art sheet (green, magenta, grey or white background), it removes the background (only background-colored pixels connected to the edge, so green parts inside an item stay), cleans the edge fringe, finds each separate item, and downloads them as trimmed PNGs in a zip (optional combined `spritesheet.png` + `spritesheet.json` in the common hash format Phaser/PixiJS read). One file, no build, runs fully in the browser. Test hook: `window.__sc`.
+- `tools/sprite-cutter/index.html`: **Sprite Cutter**. Drop an AI art sheet (green, magenta, grey or white background), it removes the background (only background-colored pixels connected to the edge, so green parts inside an item stay), cleans the edge fringe, finds each separate item, and downloads them as trimmed WebP (default, with quality slider) or PNG files in a zip, optional max size (optional combined `spritesheet.webp|png` + `spritesheet.json` in the common hash format Phaser/PixiJS read). One file, no build, runs fully in the browser. Test hook: `window.__sc`.
 
 ## Build and test locally
 ```
