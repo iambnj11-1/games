@@ -15,7 +15,7 @@ import { join } from 'node:path'
 const root = new URL('..', import.meta.url).pathname
 const out = join(root, 'dist')
 const ROOT_FILES = ['index.html', '404.html', '_headers', 'robots.txt']
-const SKIP = new Set(['dist', 'scripts', 'node_modules', '.git', '.github', '.wrangler'])
+const SKIP = new Set(['dist', 'scripts', 'worker', 'node_modules', '.git', '.github', '.wrangler'])
 
 rmSync(out, { recursive: true, force: true })
 mkdirSync(out)
