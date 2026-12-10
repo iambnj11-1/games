@@ -15,6 +15,15 @@ export default function Help({ onBack }) {
           <li><b>Shoot</b>: tap an enemy (or the Shoot button) to see your hit chance first, then press FIRE. Shooting ends that person's turn.</li>
           <li><b>Reload</b>: 1 action. The dots under the health bar are shots left.</li>
           <li><b>Hide</b>: ends the turn but makes you much harder to hit and stops big hits until your next turn.</li>
+          <li><b>Watch</b> (overwatch): ends the turn. The first enemy that moves where you can see it gets shot at (a bit harder to hit, no crits).</li>
+          <li><b>Class skill</b>: each person has one. The number on the button is turns until it is ready again.</li>
+        </ul>
+        <h3>Classes</h3>
+        <ul>
+          <li><b>Muscle</b> · Charge: run up to an enemy and hit them. Cover does not help them.</li>
+          <li><b>Shooter</b> · Aim: next shot +20% to hit and +20% crit.</li>
+          <li><b>Runner</b> · Sprint: 1 extra action this turn.</li>
+          <li><b>Fixer</b> · Patch: heal 4 on yourself or someone next to you, 2 per op.</li>
         </ul>
         <h3>Cover</h3>
         <ul>
@@ -31,8 +40,11 @@ export default function Help({ onBack }) {
         </ul>
         <h3>Between ops</h3>
         <ul>
-          <li>Win an op to get paid. Spend cash in the Armory at HQ.</li>
-          <li>Anyone who drops to 0 health is <b>gone for good</b> and goes on the Memorial wall. Lose everyone and the campaign is over.</li>
+          <li>Pick up to 3 crew for each op. Hire recruits at HQ (you pick the class).</li>
+          <li>Win an op to get paid. Spend cash on recruits and in the Armory.</li>
+          <li>Takedowns earn ranks: Corporal (2), Sergeant (5), Lieutenant (9). Each rank adds aim and health.</li>
+          <li>Anyone who comes back hurt <b>sits out</b> 1 day per health lost. Ops are 3 days apart; you can also lay low to let them heal.</li>
+          <li>Anyone who drops to 0 health is <b>gone for good</b> and goes on the Memorial wall. Lose everyone with no cash to hire and the campaign is over.</li>
           <li>The game saves after every move. You can close the tab and pick up where you left off.</li>
         </ul>
       </div>

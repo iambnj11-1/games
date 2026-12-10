@@ -3,19 +3,61 @@
 
 const art = p => `${import.meta.env?.BASE_URL ?? '/'}art/${p}`
 
+// Classes. Every crew member has one. Base stats for recruits, and the one skill.
+//   skill: charge = run up to an enemy and hit them (cover does not help them)
+//          aim    = next shot +20% to hit and +20% crit
+//          sprint = get 1 extra action this turn
+//          patch  = heal yourself or someone next to you (2 per op)
+export const CLASSES = {
+  Muscle:  { hp: 10, aim: 62, mob: 5, dmg: [3, 5], ammo: 3, skill: 'charge', cool: 3,
+             skillName: 'Charge', skillText: 'Run up to an enemy and hit them. Cover does not help them.' },
+  Shooter: { hp: 7, aim: 72, mob: 5, dmg: [3, 5], ammo: 3, skill: 'aim', cool: 2,
+             skillName: 'Aim', skillText: 'Take a breath: next shot +20% to hit and +20% crit.' },
+  Runner:  { hp: 7, aim: 66, mob: 7, dmg: [2, 4], ammo: 3, skill: 'sprint', cool: 3,
+             skillName: 'Sprint', skillText: 'Get 1 extra action this turn.' },
+  Fixer:   { hp: 8, aim: 68, mob: 5, dmg: [2, 4], ammo: 3, skill: 'patch', uses: 2,
+             skillName: 'Patch', skillText: 'Heal 4 health on yourself or someone next to you. 2 per op.' },
+}
+
 // The three leaders. aim = base hit chance, mob = tiles per move,
 // dmg = damage range, ammo = shots before a reload.
 export const CREW = [
-  { id: 'mack', name: 'Mack', full: 'Marcus "Mack" Vance', role: 'Muscle', color: '#4a9bf0',
+  { id: 'mack', name: 'Mack', full: 'Marcus "Mack" Vance', role: 'Muscle', leader: true,
     hp: 10, aim: 65, mob: 5, dmg: [3, 5], ammo: 3, pic: art('crew/mack.webp'),
     blurb: 'Mechanic. Takes a beating, hits hard.' },
-  { id: 'dlo', name: 'D-Lo', full: 'Devon "D-Lo" Brooks', role: 'Fixer', color: '#4a9bf0',
+  { id: 'dlo', name: 'D-Lo', full: 'Devon "D-Lo" Brooks', role: 'Fixer', leader: true,
     hp: 8, aim: 75, mob: 5, dmg: [3, 4], ammo: 4, pic: art('crew/dlo.webp'),
-    blurb: 'Steady hands. Best shot on the crew.' },
-  { id: 'zay', name: 'Zay', full: 'Isaiah "Zay" Carter', role: 'Runner', color: '#4a9bf0',
+    blurb: 'Steady hands. Keeps the crew patched up.' },
+  { id: 'zay', name: 'Zay', full: 'Isaiah "Zay" Carter', role: 'Runner', leader: true,
     hp: 7, aim: 68, mob: 7, dmg: [2, 4], ammo: 3, pic: art('crew/zay.webp'),
     blurb: 'Fast. Gets around cover to flank.' },
 ]
+
+// Recruits you can hire at HQ. Pictures are stand-ins until real art arrives:
+// drop new pictures in public/art/recruits/ with the same names.
+export const HIRE_COST = 250
+export const MAX_CREW = 8
+export const SQUAD_SIZE = 3
+export const RECRUIT_PICS = {
+  Muscle: [art('recruits/muscle1.webp'), art('recruits/muscle2.webp')],
+  Shooter: [art('recruits/shooter1.webp'), art('recruits/shooter2.webp')],
+  Runner: [art('recruits/runner1.webp'), art('recruits/runner2.webp')],
+  Fixer: [art('recruits/fixer1.webp'), art('recruits/fixer2.webp')],
+}
+export const FIRST_NAMES = ['Andre', 'Rico', 'Tasha', 'Marcus', 'Nina', 'Jalen', 'Keisha', 'Luis', 'Dante', 'Imani', 'Omar', 'Brianna', 'Hector', 'Tre', 'Maya', 'Corey']
+export const NICKNAMES = ['Smoke', 'Lucky', 'Deuce', 'Slim', 'Ghost', 'Brick', 'Pepper', 'Ace', 'Static', 'Tank', 'Echo', 'Nickel', 'Spider', 'Juice', 'Flash', 'Sugar']
+
+// Ranks come from total takedowns. Each rank: +4 aim, +1 max health.
+export const RANKS = [
+  { name: 'Rookie', kills: 0 },
+  { name: 'Corporal', kills: 2 },
+  { name: 'Sergeant', kills: 5 },
+  { name: 'Lieutenant', kills: 9 },
+]
+export const rankOf = kills => RANKS.reduce((r, x, i) => (kills >= x.kills ? i : r), 0)
+
+// Hurt crew sit out: 1 day per point of health they lost (ops are 3 days apart).
+export const DAYS_PER_HP_LOST = 1
 
 // Enemy types. melee = can only hit next to you, but ignores cover.
 export const ENEMIES = {
@@ -118,6 +160,11 @@ export const RULES = {
   apPerTurn: 2,
   cover: { half: 20, full: 40 },
   hideBonus: 20,          // extra defense while hiding
+  watchPenalty: 15,       // overwatch shots are 15% harder
+  watchRange: 9,          // tiles
+  aimBonus: 20,           // Shooter's Aim skill
+  chargeHit: 90,          // Muscle's Charge
+  patchHeal: 4,           // Fixer's Patch
   closeRange: 2,          // tiles; bonus to hit when this close
   closeBonus: 15,
   longRange: 7,           // tiles; past this, -4% per tile

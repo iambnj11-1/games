@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { MISSIONS } from '../game/data.js'
+import { MISSIONS, RANKS } from '../game/data.js'
 import {
   living, moveOptions, pathTo, targetsFor, shotInfo, coverAround,
   doMove, doShoot, doReload, doHide, endCrewTurn, crewDone,
+  doOverwatch, doSkill, skillReady, chargeTargets, patchTargets,
 } from '../game/rules.js'
 import { enemyStep } from '../game/ai.js'
 import { Icon, Hp } from './bits.jsx'
@@ -16,6 +17,7 @@ export default function Battle({ battle, onChange, onFinish, onHelp, onExit }) {
   const [sel, setSel] = useState(() => living(b, 'crew').find(u => u.ap > 0)?.id)
   const [preview, setPreview] = useState(null) // {x, y} tile picked once, tap again to go
   const [targetId, setTargetId] = useState(null)
+  const [mode, setMode] = useState('shoot') // 'shoot' or 'charge'
   const [busy, setBusy] = useState(false)
   const [anim, setAnim] = useState({}) // id -> {x, y} while a token is walking
   const [fx, setFx] = useState([])
@@ -28,7 +30,10 @@ export default function Battle({ battle, onChange, onFinish, onHelp, onExit }) {
   const unit = b.units.find(u => u.id === sel && u.alive && u.side === 'crew')
   const myTurn = b.phase === 'crew' && !busy
   const opts = useMemo(() => (unit && myTurn ? moveOptions(b, unit) : { near: new Map(), far: new Map() }), [b, unit, myTurn])
-  const targets = useMemo(() => (unit && myTurn ? targetsFor(b, unit) : []), [b, unit, myTurn])
+  const targets = useMemo(() => {
+    if (!unit || !myTurn) return []
+    return mode === 'charge' ? chargeTargets(b, unit) : targetsFor(b, unit)
+  }, [b, unit, myTurn, mode])
   const target = targets.find(t => t.target.id === targetId)
   const enemiesLeft = living(b, 'enemy').length
   const enemiesTotal = b.units.filter(u => u.side === 'enemy').length
@@ -51,24 +56,25 @@ export default function Battle({ battle, onChange, onFinish, onHelp, onExit }) {
     for (const e of events) {
       if (e.type === 'move') {
         for (const p of e.path) { setAnim(a => ({ ...a, [e.id]: p })); await sleep(85) }
-        setAnim(a => { const n = { ...a }; delete n[e.id]; return n })
       } else if (e.type === 'shot') {
         const from = s.units.find(u => u.id === e.id), to = s.units.find(u => u.id === e.targetId)
         const key = Math.random()
-        const text = e.hit ? `${e.crit ? 'CRIT ' : ''}-${e.dmg}` : 'MISS'
+        const text = (e.watch ? 'OVERWATCH ' : '') + (e.hit ? `${e.crit ? 'CRIT ' : ''}-${e.dmg}` : 'MISS')
         setFx(f => [...f, { key, kind: 'line', from, to, melee: e.melee, hit: e.hit }])
         await sleep(260)
         setFx(f => [...f.filter(x => x.key !== key), { key, kind: 'pop', at: to, text, hit: e.hit, crit: e.crit, killed: e.killed }])
         await sleep(e.killed ? 900 : 650)
         setFx(f => f.filter(x => x.key !== key))
-      } else if (e.type === 'reload' || e.type === 'hide') {
+      } else if (['reload', 'hide', 'watch', 'skill'].includes(e.type)) {
         const u = s.units.find(x => x.id === e.id)
         const key = Math.random()
-        setFx(f => [...f, { key, kind: 'pop', at: u, text: e.type === 'reload' ? 'RELOAD' : 'HIDING', info: true }])
+        const text = e.text || { reload: 'RELOAD', hide: 'HIDING', watch: 'OVERWATCH' }[e.type]
+        setFx(f => [...f, { key, kind: 'pop', at: u, text, info: !e.heal, heal: e.heal }])
         await sleep(550)
         setFx(f => f.filter(x => x.key !== key))
       }
     }
+    setAnim({})
   }
 
   function flash(text, ms = 1000) { setBanner(text); setTimeout(() => setBanner(null), ms) }
@@ -79,6 +85,7 @@ export default function Battle({ battle, onChange, onFinish, onHelp, onExit }) {
     setBusy(true)
     setPreview(null)
     setTargetId(null)
+    setMode('shoot')
     // Start walking tokens from where they were, not where they end up.
     const mv = r.events.find(e => e.type === 'move')
     if (mv) setAnim(a => ({ ...a, [mv.id]: mv.path[0] }))
@@ -154,28 +161,40 @@ export default function Battle({ battle, onChange, onFinish, onHelp, onExit }) {
   }
   function tapUnit(u) {
     if (!myTurn) return
-    if (u.side === 'crew') { setSel(u.id); setPreview(null); setTargetId(null); return }
+    if (u.side === 'crew') { setSel(u.id); setPreview(null); setTargetId(null); setMode('shoot'); return }
     if (!unit) return
     if (unit.ap <= 0) return say(`${unit.name} is out of actions`)
-    if (unit.ammo <= 0) return say('Out of ammo. Reload first.')
-    if (!targets.some(t => t.target.id === u.id)) return say('No clear shot from here')
+    if (mode === 'charge') {
+      if (!targets.some(t => t.target.id === u.id)) return say('Too far to charge')
+    } else {
+      if (unit.ammo <= 0) return say('Out of ammo. Reload first.')
+      if (!targets.some(t => t.target.id === u.id)) return say('No clear shot from here')
+    }
     setTargetId(u.id); setPreview(null)
   }
   function shootBtn() {
     if (!unit) return
     if (unit.ammo <= 0) return say('Out of ammo. Reload first.')
-    if (!targets.length) return say('No clear shot. Move first.')
-    const ids = [...targets].sort((a, b) => b.info.hit - a.info.hit).map(t => t.target.id)
+    const list = mode === 'shoot' ? targets : targetsFor(b, unit)
+    setMode('shoot')
+    if (!list.length) return say('No clear shot. Move first.')
+    const ids = [...list].sort((a, b) => b.info.hit - a.info.hit).map(t => t.target.id)
     const i = ids.indexOf(targetId)
     setTargetId(ids[(i + 1) % ids.length]); setPreview(null)
   }
-  function nextUnit() {
-    const crew = living(b, 'crew').filter(u => u.ap > 0)
-    if (!crew.length) return
-    const i = crew.findIndex(u => u.id === sel)
-    setSel(crew[(i + 1) % crew.length].id); setPreview(null); setTargetId(null)
+  function skillBtn() {
+    if (!unit) return
+    if (!skillReady(unit)) return say(unit.skill === 'patch' ? 'No patches left' : `${unit.skillName} is ready in ${unit.cool} turn${unit.cool === 1 ? '' : 's'}`)
+    if (unit.skill === 'charge') {
+      const list = chargeTargets(b, unit)
+      if (!list.length) return say('Nobody close enough to charge')
+      setMode('charge'); setPreview(null)
+      setTargetId([...list].sort((a, b) => a.target.hp - b.target.hp)[0].target.id)
+      return
+    }
+    if (unit.skill === 'patch' && !patchTargets(b, unit).length) return say('Nobody next to you is hurt')
+    act(doSkill(b, unit.id))
   }
-
   // ---------- drawing ----------
   const W = b.w * cell, H = b.h * cell
   const pos = u => anim[u.id] || u
@@ -234,6 +253,8 @@ export default function Battle({ battle, onChange, onFinish, onHelp, onExit }) {
                 <img src={u.pic} alt="" draggable="false" />
                 <Hp hp={u.hp} max={u.maxHp} />
                 {u.hidden && <span className="hid"><Icon name="eyeoff" /></span>}
+                {u.overwatch && <span className="hid watch"><Icon name="eye" /></span>}
+                {u.steady && <span className="hid steady"><Icon name="target" /></span>}
                 {shot && <span className={`chance ${shot.info.hit >= 65 ? 'good' : shot.info.hit >= 40 ? 'ok' : 'bad'}`}>{shot.info.hit}%</span>}
               </button>
             )
@@ -243,7 +264,7 @@ export default function Battle({ battle, onChange, onFinish, onHelp, onExit }) {
               <line x1={(f.from.x + 0.5) * cell} y1={(f.from.y + 0.5) * cell} x2={(f.to.x + 0.5) * cell} y2={(f.to.y + 0.5) * cell} />
             </svg>
           ) : (
-            <div key={f.key} className={`pop ${f.hit ? 'hit' : ''} ${f.crit ? 'crit' : ''} ${f.info ? 'info' : ''}`} style={{ left: (f.at.x + 0.5) * cell, top: f.at.y * cell }}>
+            <div key={f.key} className={`pop ${f.hit ? 'hit' : ''} ${f.crit ? 'crit' : ''} ${f.info ? 'info' : ''} ${f.heal ? 'heal' : ''}`} style={{ left: (f.at.x + 0.5) * cell, top: f.at.y * cell }}>
               {f.text}{f.killed && <small>DOWN</small>}
             </div>
           ))}
@@ -259,21 +280,23 @@ export default function Battle({ battle, onChange, onFinish, onHelp, onExit }) {
             <div className="t-info">
               <div className="t-name">{target.target.name}</div>
               <div className="t-sub">
-                {target.info.dmg[0] - target.info.armor}–{target.info.dmg[1] - target.info.armor} dmg ·{' '}
-                {target.info.flanked ? <b className="flank">FLANKED</b> : <span>{target.info.cover === 'full' ? 'Full' : 'Half'} cover</span>}
-                {target.target.hidden && ' · hiding'} · crit {target.info.crit}%
+                {Math.max(1, target.info.dmg[0] - target.info.armor)}–{Math.max(1, target.info.dmg[1] - target.info.armor)} dmg ·{' '}
+                {mode === 'charge' ? <b className="flank">CHARGE, cover ignored</b>
+                  : target.info.flanked ? <b className="flank">FLANKED</b> : <span>{target.info.cover === 'full' ? 'Full' : 'Half'} cover</span>}
+                {target.target.hidden && ' · hiding'}{mode !== 'charge' && ` · crit ${target.info.crit}%`}
+                {unit.steady && mode !== 'charge' && <b className="blue"> · AIMED</b>}
               </div>
             </div>
-            <button className="fire" onClick={() => act(doShoot(b, unit.id, target.target.id))}>FIRE</button>
+            <button className="fire" onClick={() => act(mode === 'charge' ? doSkill(b, unit.id, target.target.id) : doShoot(b, unit.id, target.target.id))}>{mode === 'charge' ? 'CHARGE' : 'FIRE'}</button>
           </div>
         ) : unit ? (
           <div className="unitbar">
             <img src={unit.pic} alt="" className="ub-pic" />
             <div className="ub-main">
-              <div className="ub-name">{unit.name} <span>{unit.role}</span></div>
+              <div className="ub-name">{unit.name} <span>{RANKS[unit.rank || 0].name} · {unit.role}</span></div>
               <div className="ub-stats">
                 <span className="pips">{Array.from({ length: unit.maxHp }, (_, i) => <i key={i} className={i < unit.hp ? 'on' : ''} />)}</span>
-                <span className="ap" aria-label={`${unit.ap} actions left`}>{[0, 1].map(i => <i key={i} className={i < unit.ap ? 'on' : ''} />)}</span>
+                <span className="ap" aria-label={`${unit.ap} actions left`}>{Array.from({ length: Math.max(2, unit.ap) }, (_, i) => <i key={i} className={i < unit.ap ? 'on' : ''} />)}</span>
                 <span className="ammo" aria-label={`${unit.ammo} shots left`}>{Array.from({ length: unit.maxAmmo }, (_, i) => <i key={i} className={i < unit.ammo ? 'on' : ''} />)}</span>
               </div>
             </div>
@@ -288,10 +311,16 @@ export default function Battle({ battle, onChange, onFinish, onHelp, onExit }) {
         ) : <div className="unitbar empty">Tap one of your crew</div>}
         <div className="actions">
           <button onClick={shootBtn} disabled={!myTurn || !unit || unit.ap <= 0}><Icon name="target" />Shoot</button>
+          <button onClick={() => unit && act(doOverwatch(b, unit.id))} disabled={!myTurn || !unit || unit.ap <= 0 || unit.ammo <= 0}><Icon name="eye" />Watch</button>
           <button onClick={() => unit && act(doReload(b, unit.id))} disabled={!myTurn || !unit || unit.ap <= 0 || unit.ammo >= unit.maxAmmo}><Icon name="reload" />Reload</button>
           <button onClick={() => unit && act(doHide(b, unit.id))} disabled={!myTurn || !unit || unit.ap <= 0}><Icon name="shield" />Hide</button>
-          <button onClick={nextUnit} disabled={!myTurn || living(b, 'crew').filter(u => u.ap > 0).length < 2}><Icon name="next" />Next</button>
-          <button className="end" onClick={() => { setPreview(null); setTargetId(null); onChange(endCrewTurn(b)) }} disabled={!myTurn}><Icon name="end" />End turn</button>
+          <button className={`skill ${unit && skillReady(unit) ? 'ready' : ''}`} onClick={skillBtn} disabled={!myTurn || !unit || unit.ap <= 0}>
+            <Icon name={unit ? { charge: 'charge', aim: 'aim', sprint: 'sprint', patch: 'patch' }[unit.skill] : 'aim'} />
+            {unit?.skillName || 'Skill'}
+            {unit && unit.skill === 'patch' && <small className="badge">{unit.uses}</small>}
+            {unit && unit.skill !== 'patch' && unit.cool > 0 && <small className="badge">{unit.cool}</small>}
+          </button>
+          <button className="end" onClick={() => { setPreview(null); setTargetId(null); setMode('shoot'); onChange(endCrewTurn(b)) }} disabled={!myTurn}><Icon name="end" />End</button>
         </div>
       </footer>
 
