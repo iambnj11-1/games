@@ -10,6 +10,7 @@ export default function Title({ hasSave, c, onContinue, onNew, onHelp, onMemoria
       <div className="title-box">
         <div className="eyebrow">Street crew tactics</div>
         <h1>South Cannon<br />Kings</h1>
+        <div className="beta-tag">Beta</div>
         <p className="muted">Take cover. Line up the shot. Hold the block. Whoever goes down stays down.</p>
         <div className="title-btns">
           {hasSave && <button className="btn primary" onClick={onContinue}>Continue<small>{where}</small></button>}

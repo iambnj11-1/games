@@ -19,6 +19,7 @@ a { color: inherit; }
 .yellow { color: var(--yellow); }
 .flank { color: var(--yellow); }
 .eyebrow { font-size: .7rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--orange); }
+.beta-tag { display: inline-block; margin: 0 0 10px; padding: 4px 9px 3px; border: 1px solid var(--orange); border-radius: 999px; color: var(--orange); font-size: .66rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
 .eyebrow.blue { color: var(--blue); }
 
 /* shared feedback link: only on menu-type screens */
