@@ -59,7 +59,7 @@
 
   // ---------- save ----------
   const SAVE_KEY = 'hoa.save.v1'
-  let save = { unlocked: 1, best: [0, 0, 0], stars: [0, 0, 0], sound: true }
+  let save = { unlocked: 1, best: [0, 0, 0], stars: [0, 0, 0], bestHard: [0, 0, 0], starsHard: [0, 0, 0], endlessBest: 0, sound: true, music: true, view: 'auto', tipsDone: false, hard: false }
   try { save = { ...save, ...JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') } } catch {}
   const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)) } catch {} }
 
@@ -128,6 +128,47 @@
     else if (kind === 'lost') [392, 330, 262].forEach((f, i) => tone('triangle', f, f * 0.97, 0.28, 0.09, i * 0.2))
   }
 
+  // ---------- music: a short, quiet synth loop while you play (own on/off switch) ----------
+  const SONG = {
+    bpm: 112,
+    bass: [48, 0, 55, 0, 52, 0, 55, 0, 45, 0, 52, 0, 50, 0, 55, 0],
+    lead: [72, 0, 76, 79, 0, 76, 74, 0, 72, 0, 69, 72, 0, 74, 76, 0, 72, 0, 76, 79, 0, 81, 79, 0, 77, 0, 76, 74, 0, 72, 74, 0]
+  }
+  let musicTimer = null
+  let musicStep = 0
+  let musicAt = 0
+  const midi = n => 440 * Math.pow(2, (n - 69) / 12)
+  function musicNote(type, n, t, dur, vol) {
+    const o = ac.createOscillator()
+    const gn = ac.createGain()
+    o.type = type
+    o.frequency.setValueAtTime(midi(n), t)
+    gn.gain.setValueAtTime(0.0001, t)
+    gn.gain.linearRampToValueAtTime(vol, t + 0.02)
+    gn.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+    o.connect(gn).connect(ac.destination)
+    o.start(t)
+    o.stop(t + dur + 0.02)
+  }
+  function musicTick() {
+    if (!ac || ac.state !== 'running') return
+    const stepLen = 60 / SONG.bpm / 2
+    if (musicAt < ac.currentTime) musicAt = ac.currentTime + 0.05
+    while (musicAt < ac.currentTime + 0.3) {
+      const b = SONG.bass[musicStep % SONG.bass.length]
+      const l = SONG.lead[musicStep % SONG.lead.length]
+      if (b) musicNote('triangle', b, musicAt, stepLen * 1.8, 0.05)
+      if (l) musicNote('square', l, musicAt, stepLen * 0.9, 0.012)
+      musicStep++
+      musicAt += stepLen
+    }
+  }
+  function syncMusic() {
+    const want = save.music && mode === 'play' && !!audio()
+    if (want && !musicTimer) { musicAt = 0; musicTimer = setInterval(musicTick, 100) }
+    if (!want && musicTimer) { clearInterval(musicTimer); musicTimer = null }
+  }
+
   // ---------- state ----------
   let g = null
   let mode = 'title' // title | play | paused | end
@@ -140,6 +181,12 @@
   let pointer = { x: W / 2, y: H / 2 }
   let usingPad = false
   let dockFocus = 0
+  let inputMode = matchMedia('(hover: none)').matches ? 'touch' : 'kbd' // kbd | touch | pad: decides which button hints show
+  let speed = 1
+  let previewIdx = -1
+  let coach = null
+  let enforceTime = 0
+  function setInput(m) { if (m !== inputMode) { inputMode = m; renderDock(true) } }
   const keys = new Set()
   const cam = { s: 1, x: 0, y: 0, ox: 0, oy: 0, vw: W, vh: H }
   let dpr = 1
@@ -150,15 +197,31 @@
     dpr = Math.min(2, window.devicePixelRatio || 1)
     cv.width = Math.round(r.width * dpr)
     cv.height = Math.round(r.height * dpr)
-    // Fit the whole street when there's room; on a narrow phone, zoom in and follow the inspector.
-    cam.s = Math.max(r.width / W, Math.min(r.height / H, (r.width / W) * 2.4))
+    // Desktop shows the whole street. On a small screen (street narrower than 640 px) it zooms in and
+    // follows the inspector; the Zoom / Whole street button (V key, left stick click) switches.
+    const fit = Math.min(r.width / W, r.height / H)
+    const zoom = Math.min(r.height / H, (r.width / W) * 2)
+    cam.zoomable = zoom > fit * 1.15
+    const useZoom = cam.zoomable && (save.view === 'zoom' || (save.view === 'auto' && fit * W < 640))
+    cam.zoomed = useZoom
+    cam.s = useZoom ? zoom : fit
+    const vb = document.getElementById('viewBtn')
+    if (vb) { vb.classList.toggle('hidden', !cam.zoomable); vb.textContent = useZoom ? 'Whole' : 'Zoom'; vb.title = useZoom ? 'Show the whole street (V)' : 'Zoom in (V)' }
     cam.vw = r.width / cam.s
     cam.vh = r.height / cam.s
     cam.ox = cam.vw > W ? (cam.vw - W) / 2 : 0
     cam.oy = cam.vh > H ? (cam.vh - H) / 2 : 0
   }
   addEventListener('resize', resize)
+  if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(stage)
   resize()
+  function toggleView() {
+    if (!cam.zoomable) return
+    save.view = cam.zoomed ? 'whole' : 'zoom'
+    persist()
+    resize()
+    updateCamera(0, true)
+  }
 
   function updateCamera(dt, snap) {
     if (cam.vw >= W) { cam.x = 0; cam.free = false; return }
@@ -179,19 +242,41 @@
 
   // ---------- title / maps ----------
   function stars(n) { return '★'.repeat(n) + '☆'.repeat(3 - n) }
+  const endlessOpen = () => (save.stars[2] || 0) > 0
   function buildMapList() {
     const box = $('maps')
     box.innerHTML = ''
+    const hard = !!save.hard
+    $('modeNormal').setAttribute('aria-pressed', String(!hard))
+    $('modeHard').setAttribute('aria-pressed', String(hard))
+    $('modeTip').textContent = hard ? 'Hard: enemies have 30% more health and you start with less cash.' : 'Normal difficulty.'
+    // the controller ring starts on the furthest street you can play
+    const next = Math.min(save.unlocked, MAPS.length) - 1
     MAPS.forEach((m, i) => {
       const b = document.createElement('button')
       b.className = 'map'
       const locked = i >= save.unlocked
       b.disabled = locked
-      b.innerHTML = `<img src="maps/map${i + 1}.webp" alt="" /><span><b>${i + 1}. ${m.name}</b>${locked ? 'Locked. Win map ' + i + ' first.' : `<span class="st">${stars(save.stars[i] || 0)}</span>${save.best[i] ? 'Best ' + save.best[i] : m.blurb}`}</span>`
-      b.querySelector('span span') && (b.querySelector('span span').style.padding = '0')
-      b.addEventListener('click', () => startMap(i))
+      const st = (hard ? save.starsHard : save.stars)[i] || 0
+      const best = (hard ? save.bestHard : save.best)[i]
+      b.innerHTML = `<img src="maps/map${i + 1}.webp" alt="" /><span><b>${i + 1}. ${m.name}</b>${locked ? 'Locked. Win map ' + i + ' first.' : `<i class="st">${stars(st)}</i>${best ? 'Best ' + best : m.blurb}`}</span>`
+      if (i === next && !loadRun()) b.dataset.padDefault = ''
+      b.addEventListener('click', () => startMap(i, { hard }))
       box.appendChild(b)
     })
+    const e = document.createElement('button')
+    e.className = 'map endless'
+    e.disabled = !endlessOpen()
+    e.innerHTML = `<img src="maps/map3.webp" alt="" /><span><b>Endless</b>${endlessOpen() ? `Waves never stop. ${save.endlessBest ? 'Best: wave ' + save.endlessBest : 'How long can you last?'}` : 'Locked. Win Cracked Lane first.'}</span>`
+    e.addEventListener('click', () => startMap(2, { endless: true, hard }))
+    box.appendChild(e)
+    const run = loadRun()
+    const rb = $('resumeRunBtn')
+    rb.classList.toggle('hidden', !run)
+    if (run) {
+      rb.textContent = `Resume ${run.endless ? 'Endless' : MAPS[run.map].name}${run.hard ? ' (hard)' : ''}, wave ${run.wave + (run.started ? 2 : 1)}`
+      rb.dataset.padDefault = ''
+    }
   }
 
   function show(id, on) { $(id).classList.toggle('hidden', !on) }
@@ -204,79 +289,137 @@
     show('titleO', true); show('pauseO', false); show('endO', false)
     $('mapName').textContent = 'HOA Patrol'
     $('wave').textContent = '-'
-    renderDock()
+    renderDock(true)
+    syncMusic()
   }
 
-  function startMap(i) {
+  function startMap(i, opts = {}) {
     audio()
-    g = HOA.newGame(i)
+    g = HOA.newGame(i, opts)
     mode = 'play'
     selected = -1
     moveTarget = null
     fx = []
-    banner = { text: 'BUILD FIRST', sub: 'Tap a + spot', kind: 'wave', t: 0, dur: 2.2 }
+    speed = 1
+    coach = null
+    banner = { text: 'BUILD FIRST', sub: inputMode === 'pad' ? 'Press Y at a + spot' : inputMode === 'touch' ? 'Tap a + spot' : 'Click a + spot', kind: 'wave', t: 0, dur: 2.2 }
     show('titleO', false); show('pauseO', false); show('endO', false)
-    $('mapName').textContent = MAPS[i].name
+    $('mapName').textContent = (opts.endless ? 'Endless' : MAPS[i].name) + (opts.hard ? ' (hard)' : '')
     updateCamera(0, true)
-    renderDock()
+    saveRun()
+    renderDock(true)
+    syncMusic()
   }
 
-  function setPaused(on) {
-    if (on && mode === 'play') { mode = 'paused'; show('pauseO', true); keys.clear() }
+  function setPaused(on, msg) {
+    if (on && mode === 'play') { mode = 'paused'; show('pauseO', true); keys.clear(); $('pauseTip').textContent = msg || 'Take a break. The flamingos will wait.' }
     else if (!on && mode === 'paused') { mode = 'play'; show('pauseO', false) }
-    renderDock()
+    renderDock(true)
+    syncMusic()
+  }
+
+  // ---------- run in progress: saved at the start and between waves, so a reload picks up there ----------
+  const RUN_KEY = 'hoa.run.v1'
+  let runSig = ''
+  function loadRun() { try { return JSON.parse(localStorage.getItem(RUN_KEY) || 'null') } catch { return null } }
+  function clearRun() { try { localStorage.removeItem(RUN_KEY) } catch {} runSig = '' }
+  function saveRun() {
+    if (!g || g.over || g.won || (g.started && !g.betweenWaves)) return
+    const r = { map: g.mapIdx, hard: g.hard, endless: g.endless, cash: g.cash, lives: g.lives, points: g.points, wave: g.wave, started: g.started, towers: g.pads.map(p => (p.tower ? [p.tower.defIdx, p.tower.tier] : null)), hero: [Math.round(g.hero.x), Math.round(g.hero.y)] }
+    const sig = JSON.stringify(r)
+    if (sig === runSig) return
+    runSig = sig
+    try { localStorage.setItem(RUN_KEY, sig) } catch {}
+  }
+  function resumeRun() {
+    const r = loadRun()
+    if (!r) return
+    startMap(r.map, { hard: r.hard, endless: r.endless })
+    Object.assign(g, { cash: r.cash, lives: r.lives, points: r.points, wave: r.wave })
+    r.towers.forEach((t, i) => { if (t && g.pads[i]) g.pads[i].tower = { defIdx: t[0], tier: t[1], cd: 0, recoil: 0, aim: 0 } })
+    g.hero.x = r.hero[0]; g.hero.y = r.hero[1]
+    if (r.started) { g.started = true; g.betweenWaves = true; g.waveGap = 0 }
+    banner = null
+    updateCamera(0, true)
+    setPaused(true, `Welcome back. Wave ${r.wave + (r.started ? 2 : 1)} is next. Your stations, cash and lives are just as you left them.`)
   }
 
   // ---------- dock (buttons under the street) ----------
   const dockRow = $('dockRow')
   const tip = $('tip')
   let dockSig = ''
+  let lastTip = ''
   let dockButtons = []
 
+  // Button hints for whatever you are playing with: keyboard, touch or controller.
+  const hint = (kbd, pad) => (inputMode === 'pad' ? pad : inputMode === 'touch' ? '' : kbd)
   function dockState() {
-    if (!g || mode === 'title') return { sig: 'title', tip: 'Pick a street to patrol.', buttons: [] }
+    if (!g || mode === 'title') return { sig: 'title' + inputMode, tip: inputMode === 'pad' ? '<b>D-pad</b> pick a street, <b>A</b> play' : 'Pick a street to patrol.', buttons: [] }
     if (selected >= 0) {
       const pad = g.pads[selected]
       const bs = TOWERS.map((t, i) => {
         const act = HOA.slotAction(pad, i)
         const art = TOWER_ART[t.id][act.mode === 'upgrade' || act.mode === 'max' ? 1 : 0]
         const label = act.mode === 'max' ? 'Maxed' : act.mode === 'upgrade' ? `Upgrade $${act.cost}` : `$${act.cost}`
-        return { id: 't' + i, img: `sprites/towers/${art}.webp`, text: t.label, small: label, gold: act.mode === 'upgrade', disabled: act.mode === 'max' || g.cash < act.cost, run: () => doPad(i) }
+        return { id: 't' + i, tower: i, img: `sprites/towers/${art}.webp`, text: t.label, small: label, gold: act.mode === 'upgrade', disabled: act.mode === 'max' || g.cash < act.cost, run: () => doPad(i) }
       })
       if (pad.tower) bs.push({ id: 'sell', text: 'Sell', small: `+$${HOA.sellRefund(pad.tower)}`, cls: 'sell', run: () => doSell() })
-      bs.push({ id: 'close', text: '✕', small: 'Close', run: () => select(-1) })
+      bs.push({ id: 'close', text: '✕', small: hint('Close (Esc)', 'Close (B)') || 'Close', run: () => select(-1) })
       const t = pad.tower ? TOWERS[pad.tower.defIdx] : null
-      const tipText = t ? `<b>${t.label}${pad.tower.tier === 2 ? ' T2' : ''}</b>: ${t.blurb}` : 'Pick a station to build here.'
-      return { sig: `pad${selected}|${bs.map(b => b.small + b.disabled).join()}`, tip: tipText, buttons: bs }
+      const focusT = previewIdx >= 0 ? TOWERS[previewIdx] : null
+      let tipText = focusT ? `<b>${focusT.label}</b>: ${focusT.blurb}` : t ? `<b>${t.label}${pad.tower.tier === 2 ? ' T2' : ''}</b>: ${t.blurb}` : 'Pick a station to build here.'
+      if (inputMode === 'pad') tipText = `<b>D-pad</b> pick · <b>A</b> choose · <b>B</b> close · <b>LB/RB</b> other spot`
+      else if (inputMode === 'kbd' && !focusT) tipText += ' <span class="kbd">(keys 1-4, X sells)</span>'
+      return { sig: `pad${selected}|${inputMode}|${bs.map(b => b.small + b.disabled).join()}`, tip: tipText, buttons: bs }
     }
     const bs = [
-      { id: 'whistle', img: 'sprites/effects/star-gold.webp', text: 'Whistle', small: '<span class="kbd">Space</span>', run: () => HOA.whistle(g), cd: () => g.whistleCd / RULES.whistleCd },
-      { id: 'laser', img: 'sprites/icons/lightning.webp', text: 'Laser', small: '<span class="kbd">E / right-click</span>', run: () => fireLaser(), cd: () => g.laserCd / RULES.laserCd }
+      { id: 'whistle', img: 'sprites/effects/star-gold.webp', text: 'Whistle', small: hint('Space', 'A'), run: () => HOA.whistle(g), cd: () => g.whistleCd / RULES.whistleCd },
+      { id: 'laser', img: 'sprites/icons/lightning.webp', text: 'Laser', small: hint('E / right-click', 'X'), run: () => fireLaser(), cd: () => g.laserCd / RULES.laserCd }
     ]
-    if (!g.started) bs.push({ id: 'go', text: 'Start wave 1', small: '<span class="kbd">N</span>', gold: true, run: () => HOA.startWaves(g) })
-    else if (g.betweenWaves) bs.push({ id: 'go', text: `Wave ${g.wave + 2} now`, small: '<span class="kbd">N</span>', gold: true, run: () => HOA.callWaveNow(g) })
-    const touch = matchMedia('(hover: none)').matches
-    const tipText = !g.started ? (touch ? 'Tap a <b>+</b> to build. Tap to walk, drag to look around.' : 'Click a <b>+</b> spot to build. Move with <b>WASD</b> or click the street.') : g.enemies.length ? 'Stand next to a station to make it fire <b>2x</b> faster.' : 'Clear! Build or upgrade before the next wave.'
-    return { sig: `main|${bs.map(b => b.id).join()}|${tipText}`, tip: tipText, buttons: bs }
+    if (inputMode === 'pad') bs.push({ id: 'build', text: 'Build', small: 'Y', run: () => openNearestPad() })
+    if (!g.started) bs.push({ id: 'go', text: 'Start wave 1', small: hint('N', 'RB'), gold: true, run: () => HOA.startWaves(g) })
+    else if (g.betweenWaves) bs.push({ id: 'go', text: `Wave ${g.wave + 2} now`, small: hint('N', 'RB'), gold: true, run: () => HOA.callWaveNow(g) })
+    else bs.push({ id: 'fast', text: speed === 2 ? 'Speed 2x' : 'Speed 1x', small: hint('F', 'LB'), cls: speed === 2 ? 'on' : '', run: () => toggleSpeed() })
+    let tipText
+    if (inputMode === 'pad') tipText = '<b>Y</b> build · <b>A</b> whistle · <b>X</b> laser · <b>RB</b> next wave · <b>LB</b> 2x speed · <b>Start</b> pause'
+    else if (!g.started) tipText = inputMode === 'touch' ? 'Tap a <b>+</b> to build. Tap the street to walk.' + (cam.zoomed ? ' Drag to look around.' : '') : 'Click a <b>+</b> spot to build. Move with <b>WASD</b> or click the street.'
+    else tipText = g.enemies.length ? 'Stand next to a station to make it fire <b>2x</b> faster.' : 'Clear! Build or upgrade before the next wave.'
+    return { sig: `main|${inputMode}|${speed}|${bs.map(b => b.id + b.text + b.small).join()}`, tip: tipText, buttons: bs }
   }
 
+  let dockShape = ''
+  function paintButton(el, b, i) {
+    el.className = ''
+    if (b.gold) el.classList.add('gold')
+    if (b.cls) el.classList.add(b.cls)
+    if (usingPad && selected >= 0 && i === dockFocus) el.classList.add('focus')
+    el.disabled = !!b.disabled
+    const html = `${b.img ? `<img src="${b.img}" alt="" />` : ''}<span>${b.text}</span>${b.small ? `<small>${b.small}</small>` : ''}${b.cd ? '<i class="cd"></i>' : ''}`
+    if (el.__html !== html) { el.innerHTML = html; el.__html = html }
+    b.el = el
+  }
   function renderDock(force) {
     const st = dockState()
+    // the tip can change (hovering a station) without rebuilding the buttons under the pointer
+    if (st.tip !== lastTip) { lastTip = st.tip; tip.innerHTML = st.tip }
     if (!force && st.sig === dockSig) return
     dockSig = st.sig
-    tip.innerHTML = st.tip
-    dockRow.innerHTML = ''
     dockButtons = st.buttons
+    // same buttons, new labels (cash, cooldown text...): update in place so a tap in progress is never lost
+    const shape = (selected >= 0 ? 'pad' + selected : 'main') + '|' + st.buttons.map(b => b.id).join()
+    if (shape === dockShape && dockRow.children.length === st.buttons.length) {
+      st.buttons.forEach((b, i) => paintButton(dockRow.children[i], b, i))
+      return
+    }
+    dockShape = shape
+    dockRow.innerHTML = ''
     st.buttons.forEach((b, i) => {
       const el = document.createElement('button')
       el.type = 'button'
-      if (b.gold) el.classList.add('gold')
-      if (b.cls) el.classList.add(b.cls)
-      if (usingPad && i === dockFocus) el.classList.add('focus')
-      el.disabled = !!b.disabled
-      el.innerHTML = `${b.img ? `<img src="${b.img}" alt="" />` : ''}<span>${b.text}</span>${b.small ? `<small>${b.small}</small>` : ''}${b.cd ? '<i class="cd"></i>' : ''}`
-      el.addEventListener('click', () => { audio(); b.run(); renderDock(true) })
-      b.el = el
+      paintButton(el, b, i)
+      el.addEventListener('click', () => { audio(); const cur = dockButtons[i]; if (cur && !el.disabled) cur.run(); renderDock() })
+      el.addEventListener('pointerenter', () => { const cur = dockButtons[i]; if (cur && cur.tower != null) previewIdx = cur.tower })
+      el.addEventListener('pointerleave', () => { const cur = dockButtons[i]; if (cur && cur.tower != null && previewIdx === cur.tower) previewIdx = -1 })
       dockRow.appendChild(el)
     })
   }
@@ -295,16 +438,34 @@
   // ---------- actions ----------
   function select(i) {
     selected = i
+    previewIdx = -1
     if (i >= 0) cam.free = false
-    dockFocus = 0
+    // the controller focus starts on the station already there (so upgrading is Y, A)
+    const tw = i >= 0 && g.pads[i].tower
+    dockFocus = tw ? tw.defIdx : 0
+    if (inputMode === 'pad' && i >= 0) previewIdx = dockFocus
+    renderDock(true)
+  }
+  function openNearestPad() {
+    const pi = nearestPad(g.hero.x, g.hero.y, Infinity)
+    if (pi >= 0) select(pi)
+  }
+  // LB/RB in the build menu: hop to the next spot along the street (left to right)
+  function cyclePad(dir) {
+    const order = g.pads.map((p, i) => i).sort((a, b) => g.pads[a].x - g.pads[b].x)
+    const k = order.indexOf(selected)
+    select(order[(k + dir + order.length) % order.length])
+  }
+  function toggleSpeed() {
+    speed = speed === 2 ? 1 : 2
     renderDock(true)
   }
   function doPad(i) {
     if (selected < 0) return
-    if (HOA.padAction(g, selected, i)) select(-1)
+    if (HOA.padAction(g, selected, i)) { select(-1); saveRun() }
   }
   function doSell() {
-    if (selected >= 0 && HOA.sell(g, selected)) select(-1)
+    if (selected >= 0 && HOA.sell(g, selected)) { select(-1); saveRun() }
   }
   function fireLaser(x, y) {
     if (!g || mode !== 'play') return
@@ -342,12 +503,14 @@
         heroAct = { kind: 'hurt', t: 0.7 }
         fx.push({ k: 'flash', t: 0, dur: 0.35 })
         sfx('leak')
+        rumble(0.25, 200)
       } else if (ev.t === 'build' || ev.t === 'upgrade' || ev.t === 'swap') {
         const p = g.pads[ev.pad]
         fx.push({ k: 'stars', x: p.x, y: p.y - 30, t: 0, dur: 0.6 })
         sfx('build')
       } else if (ev.t === 'sell') sfx('sell')
-      else if (ev.t === 'wave') { banner = { text: `WAVE ${ev.n}`, sub: `of ${g.map.waves.length}`, kind: 'wave', t: 0, dur: 1.8 }; sfx('wave') }
+      else if (ev.t === 'wave') { banner = { text: `WAVE ${ev.n}`, sub: g.endless ? 'Endless' : `of ${g.map.waves.length}`, kind: 'wave', t: 0, dur: 1.8 }; sfx('wave') }
+      else if (ev.t === 'waveClear') saveRun()
       else if (ev.t === 'won') finish(true)
       else if (ev.t === 'lost') finish(false)
     }
@@ -356,31 +519,57 @@
 
   function finish(won) {
     const i = g.mapIdx
+    const hard = g.hard
+    const endless = g.endless
+    const game = g
     const st = HOA.stars(g)
     let newBest = false
-    if (won) {
-      save.stars[i] = Math.max(save.stars[i] || 0, st)
-      if (g.points > (save.best[i] || 0)) { save.best[i] = g.points; newBest = true }
+    clearRun()
+    if (endless) {
+      if (g.wave + 1 > (save.endlessBest || 0)) { save.endlessBest = g.wave + 1; newBest = true }
+      persist()
+    } else if (won) {
+      const S = hard ? save.starsHard : save.stars
+      const B = hard ? save.bestHard : save.best
+      S[i] = Math.max(S[i] || 0, st)
+      if (g.points > (B[i] || 0)) { B[i] = g.points; newBest = true }
       save.unlocked = Math.max(save.unlocked, Math.min(MAPS.length, i + 2))
       persist()
     }
-    banner = won ? { text: 'STREET APPROVED!', sub: stars(st), kind: 'win', t: 0, dur: 99 } : { text: 'HOA FINED OUT', sub: `Wave ${g.wave + 1} of ${g.map.waves.length}`, kind: 'lose', t: 0, dur: 99 }
+    banner = won ? { text: 'STREET APPROVED!', sub: stars(st), kind: 'win', t: 0, dur: 99 }
+      : endless ? { text: 'PATROL OVER', sub: `You held ${g.wave} waves`, kind: 'lose', t: 0, dur: 99 }
+      : { text: 'HOA FINED OUT', sub: `Wave ${g.wave + 1} of ${g.map.waves.length}`, kind: 'lose', t: 0, dur: 99 }
     sfx(won ? 'won' : 'lost')
+    rumble(0.5, 400)
     selected = -1
+    speed = 1
+    syncMusic()
     setTimeout(() => {
-      if (!g || g.mapIdx !== i) return
+      if (g !== game) return
       mode = 'end'
-      $('endTitle').textContent = won ? 'Street approved' : 'HOA fined out'
-      $('endMsg').textContent = won
-        ? `${MAPS[i].name} is up to code with ${g.lives} of ${g.maxLives} lives left. Score ${g.points}${newBest ? ' (new best!)' : ''}.` + (i + 1 < MAPS.length ? ` ${MAPS[i + 1].name} is open.` : ' You cleared every street!')
-        : `Too many rule breakers got out on wave ${g.wave + 1}. Tip: stand next to your best station and use the whistle when a crowd shows up.`
+      syncMusic()
+      $('endTitle').textContent = won ? 'Street approved' : endless ? 'Patrol over' : 'HOA fined out'
+      $('endMsg').textContent = endless
+        ? `You held off ${g.wave} waves on Cracked Lane${newBest ? ', a new best!' : '.'} Best so far: wave ${save.endlessBest}.`
+        : won
+          ? `${MAPS[i].name} is up to code with ${g.lives} of ${g.maxLives} lives left. Score ${g.points}${newBest ? ' (new best!)' : ''}.` + (i + 1 < MAPS.length ? ` ${MAPS[i + 1].name} is open.` : hard ? ' You beat every street on hard!' : ' You cleared every street! Endless mode and hard mode are waiting.')
+          : `Too many rule breakers got out on wave ${g.wave + 1}. Tip: stand next to your best station and use the whistle when a crowd shows up.`
       const next = won && i + 1 < MAPS.length
       $('endMain').textContent = next ? 'Next map' : 'Try again'
-      $('endMain').onclick = () => startMap(next ? i + 1 : i)
+      $('endMain').onclick = () => startMap(next ? i + 1 : i, { hard, endless })
       $('endAgain').classList.toggle('hidden', !next)
       show('endO', true)
       renderDock(true)
     }, 1700)
+  }
+
+  function rumble(strength, ms) {
+    if (inputMode !== 'pad') return
+    try {
+      for (const gp of navigator.getGamepads ? navigator.getGamepads() : []) {
+        if (gp && gp.vibrationActuator) gp.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: strength, weakMagnitude: strength / 2 })
+      }
+    } catch {}
   }
 
   // ---------- input ----------
@@ -406,7 +595,7 @@
       }
     }
   })
-  cv.addEventListener('pointerdown', e => { if (e.button === 0) downAt = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY }; usingPad = false })
+  cv.addEventListener('pointerdown', e => { if (e.button === 0) downAt = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY }; usingPad = false; setInput(e.pointerType === 'mouse' ? 'kbd' : 'touch') })
   cv.addEventListener('pointerup', e => {
     if (e.button !== 0 || !downAt) return
     const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y)
@@ -414,9 +603,10 @@
     if (moved > 24 || !g || mode !== 'play') return
     audio()
     const p = toWorld(e.clientX, e.clientY)
-    const pi = nearestPad(p.x, p.y, e.pointerType === 'mouse' ? 30 : 40)
+    // build spots are easier to hit with a finger: about 34 px on screen whatever the zoom
+    const pi = nearestPad(p.x, p.y, Math.max(26, (e.pointerType === 'mouse' ? 22 : 34) / cam.s))
     if (pi >= 0) { select(selected === pi ? -1 : pi); return }
-    if (selected >= 0) { select(-1); return }
+    if (selected >= 0) select(-1) // close the menu and walk there in one click
     cam.free = false
     moveTarget = { x: Math.max(16, Math.min(W - 16, p.x)), y: Math.max(30, Math.min(H - 10, p.y)) }
     fx.push({ k: 'tap', x: moveTarget.x, y: moveTarget.y, t: 0, dur: 0.5 })
@@ -432,6 +622,7 @@
     }
     if (!g || mode !== 'play') return
     usingPad = false
+    setInput('kbd')
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault()
     keys.add(k)
     if (e.repeat) return
@@ -439,7 +630,9 @@
     else if (k === 'e') fireLaser(pointer.x, pointer.y)
     else if (k === 'g') showGuide = !showGuide
     else if (k === 'n') { if (!g.started) HOA.startWaves(g); else HOA.callWaveNow(g) }
-    else if (k === 'b') { const pi = nearestPad(g.hero.x, g.hero.y, 120); select(pi === selected ? -1 : pi) }
+    else if (k === 'f') toggleSpeed()
+    else if (k === 'v') toggleView()
+    else if (k === 'b') { const pi = nearestPad(g.hero.x, g.hero.y, Infinity); select(pi === selected ? -1 : pi) }
     else if (selected >= 0 && k >= '1' && k <= '4') doPad(+k - 1)
     else if (selected >= 0 && k === 'x') doSell()
   })
@@ -453,50 +646,77 @@
     $('soundBtn').setAttribute('aria-pressed', String(save.sound))
     $('soundBtn').textContent = save.sound ? 'Sound' : 'Muted'
     if (save.sound) sfx('build')
+    syncMusic()
   })
   $('soundBtn').setAttribute('aria-pressed', String(save.sound))
   $('soundBtn').textContent = save.sound ? 'Sound' : 'Muted'
   $('pauseBtn').addEventListener('click', () => { if (mode === 'play') setPaused(true); else if (mode === 'paused') setPaused(false) })
   $('resumeBtn').addEventListener('click', () => setPaused(false))
-  $('restartBtn').addEventListener('click', () => startMap(g.mapIdx))
+  $('restartBtn').addEventListener('click', () => { clearRun(); startMap(g.mapIdx, { hard: g.hard, endless: g.endless }) })
+  $('viewBtn').addEventListener('click', toggleView)
+  $('musicBtn').addEventListener('click', () => {
+    save.music = !save.music
+    persist()
+    $('musicBtn').setAttribute('aria-pressed', String(save.music))
+    syncMusic()
+  })
+  $('musicBtn').setAttribute('aria-pressed', String(save.music))
+  $('resumeRunBtn').addEventListener('click', resumeRun)
+  $('modeNormal').addEventListener('click', () => { save.hard = false; persist(); buildMapList() })
+  $('modeHard').addEventListener('click', () => { save.hard = true; persist(); buildMapList() })
   $('quitBtn').addEventListener('click', toTitle)
-  $('endAgain').addEventListener('click', () => startMap(g.mapIdx))
+  $('endAgain').addEventListener('click', () => startMap(g.mapIdx, { hard: g.hard, endless: g.endless }))
   $('endMaps').addEventListener('click', toTitle)
 
-  // Gamepad: stick/d-pad moves, A whistle, X laser, Y opens the nearest + spot, Start pauses.
-  // With a spot open: left/right picks a button, A presses it, B closes.
-  let padPrev = {}
+  // Controller during play (menus are handled by /gamepad.js: d-pad moves a ring, A presses, B backs out,
+  // Start pauses). Stick or d-pad moves, A whistle, X laser, Y opens the build spot nearest the inspector
+  // (it glows), RB starts the next wave, LB 2x speed, left stick click zooms on phones.
+  // In the build menu: d-pad left/right picks, A chooses, B closes, LB/RB hop to the next spot.
+  let padPrev = []
   let padMoveCd = 0
   function pollGamepad(dt) {
-    const gp = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find(Boolean)
-    if (!gp) return { x: 0, y: 0 }
-    const b = i => gp.buttons[i] && gp.buttons[i].pressed
+    const gp = window.Pad ? window.Pad.read() : (navigator.getGamepads ? [...navigator.getGamepads()] : []).find(Boolean)
+    if (!gp) { padPrev = []; return { x: 0, y: 0 } }
+    const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed)
     const pressed = i => b(i) && !padPrev[i]
-    let x = Math.abs(gp.axes[0]) > 0.25 ? gp.axes[0] : 0
-    let y = Math.abs(gp.axes[1]) > 0.25 ? gp.axes[1] : 0
-    if (b(14)) x = -1
-    if (b(15)) x = 1
+    // round dead zone, then rescale so a light push walks slowly
+    let x = gp.axes[0] || 0
+    let y = gp.axes[1] || 0
+    const mag = Math.hypot(x, y)
+    if (mag < 0.2) { x = 0; y = 0 } else { const k = Math.min(1, (mag - 0.2) / 0.75) / mag; x *= k; y *= k }
+    let dpadX = 0
+    if (b(14)) { x = -1; dpadX = -1 }
+    if (b(15)) { x = 1; dpadX = 1 }
     if (b(12)) y = -1
     if (b(13)) y = 1
-    const any = x || y || gp.buttons.some(bt => bt.pressed)
-    if (any) usingPad = true
-    if (pressed(9)) { if (mode === 'play') setPaused(true); else if (mode === 'paused') setPaused(false) }
+    const any = x || y || gp.buttons.some(bt => bt && bt.pressed)
+    if (any) { usingPad = true; setInput('pad') }
     if (g && mode === 'play') {
       if (selected >= 0) {
         padMoveCd -= dt
-        if (x && padMoveCd <= 0) { dockFocus = (dockFocus + (x > 0 ? 1 : -1) + dockButtons.length) % dockButtons.length; padMoveCd = 0.22; renderDock(true) }
-        if (!x) padMoveCd = 0
+        const mx = dpadX || (Math.abs(gp.axes[0] || 0) > 0.5 ? Math.sign(gp.axes[0]) : 0)
+        if (mx && padMoveCd <= 0) {
+          dockFocus = (dockFocus + mx + dockButtons.length) % dockButtons.length
+          padMoveCd = 0.22
+          previewIdx = dockButtons[dockFocus] && dockButtons[dockFocus].tower != null ? dockButtons[dockFocus].tower : -1
+          renderDock(true)
+        }
+        if (!mx) padMoveCd = 0
         if (pressed(0)) { const bt = dockButtons[dockFocus]; if (bt && !bt.disabled) { bt.run(); renderDock(true) } }
         if (pressed(1) || pressed(3)) select(-1)
+        if (pressed(4)) cyclePad(-1)
+        if (pressed(5)) cyclePad(1)
         x = 0; y = 0
       } else {
         if (pressed(0)) HOA.whistle(g)
         if (pressed(2)) fireLaser()
-        if (pressed(3)) { const pi = nearestPad(g.hero.x, g.hero.y, 140); if (pi >= 0) select(pi) }
-        if (pressed(1) && (!g.started || g.betweenWaves)) { if (!g.started) HOA.startWaves(g); else HOA.callWaveNow(g) }
+        if (pressed(3)) openNearestPad()
+        if (pressed(5) || pressed(8)) { if (!g.started) HOA.startWaves(g); else if (g.betweenWaves) HOA.callWaveNow(g) }
+        if (pressed(4)) toggleSpeed()
+        if (pressed(10)) toggleView()
       }
     }
-    padPrev = gp.buttons.map(bt => bt.pressed)
+    padPrev = gp.buttons.map(bt => !!(bt && bt.pressed))
     return { x, y }
   }
 
@@ -523,13 +743,75 @@
       }
       g.hero.vx = mode === 'play' ? dx : 0
       g.hero.vy = mode === 'play' ? dy : 0
-      if (mode === 'play') HOA.update(g, dt)
+      if (mode === 'play') {
+        HOA.update(g, dt)
+        if (speed === 2 && g.started && !g.betweenWaves) HOA.update(g, dt)
+        updateCoach(dt)
+      }
       handleEvents()
     }
-    for (let i = fx.length - 1; i >= 0; i--) { fx[i].t += dt; if (fx[i].t >= fx[i].dur) fx.splice(i, 1) }
+    const fdt = dt * (mode === 'play' ? speed : 1)
+    for (let i = fx.length - 1; i >= 0; i--) { fx[i].t += fdt; if (fx[i].t >= fx[i].dur) fx.splice(i, 1) }
     if (banner) { banner.t += dt; if (banner.t > banner.dur) banner = null }
     heroAct.t = Math.max(0, heroAct.t - dt)
     updateCamera(dt)
+  }
+
+  // ---------- first-time tips on Maple Court: build here, stand next to it, whistle at a crowd ----------
+  function updateCoach(dt) {
+    if (save.tipsDone || g.mapIdx !== 0 || g.endless) { coach = null; return }
+    const built = g.pads.findIndex(p => p.tower)
+    if (built < 0) {
+      // point at the spot with the most road around it (the island spot on Maple Court)
+      coach = { step: 'build', x: g.pads[2].x, y: g.pads[2].y - 26, text: inputMode === 'pad' ? 'Walk here, press Y to build' : inputMode === 'touch' ? 'Tap here to build a station' : 'Click here to build a station' }
+      return
+    }
+    if (!coach || coach.step === 'build') coach = { step: 'stand', pad: built }
+    if (coach.step === 'stand') {
+      const p = g.pads[coach.pad]
+      if (!p.tower) { coach = null; return }
+      Object.assign(coach, { x: p.x, y: p.y - 86, text: 'Stand next to it: it fires 2x faster' })
+      enforceTime = HOA.heroEnforces(g, p) ? enforceTime + dt : 0
+      if (enforceTime > 1.2) coach = { step: 'wait' }
+      return
+    }
+    if (coach.step === 'wait' || coach.step === 'whistle') {
+      const near = g.enemies.filter(e => Math.hypot(e.x - g.hero.x, e.y - g.hero.y) <= RULES.whistleRadius).length
+      if (near >= 2 && g.whistleCd <= 0) coach = { step: 'whistle', x: g.hero.x, y: g.hero.y - 74, text: inputMode === 'pad' ? 'Crowd! Press A to whistle' : inputMode === 'touch' ? 'Crowd! Tap Whistle' : 'Crowd! Press Space to whistle' }
+      else if (coach.step === 'whistle' && g.whistleCd > 0) { coach = null; save.tipsDone = true; persist() }
+      else if (coach.step === 'whistle' && near === 0) coach = { step: 'wait' }
+    }
+  }
+
+  function drawCoach() {
+    if (!coach || !coach.text) return
+    const bob = Math.sin(g.time * 4) * 3
+    ctx.save()
+    // keep the text at least 13 px on screen, whatever the zoom
+    const k = Math.max(1, 1 / cam.s)
+    ctx.translate(coach.x, coach.y)
+    ctx.scale(k, k)
+    ctx.translate(-coach.x, -coach.y)
+    ctx.font = 'bold 13px system-ui, sans-serif'
+    const w = ctx.measureText(coach.text).width + 20
+    const left = Math.max(0, cam.x - cam.ox) + 4
+    const right = Math.min(W, cam.x - cam.ox + cam.vw) - 4
+    const lo = coach.x + (left - coach.x) / k + w / 2
+    const hi = coach.x + (right - coach.x) / k - w / 2
+    const x = Math.max(lo, Math.min(hi, coach.x))
+    const y = coach.y + bob
+    ctx.fillStyle = 'rgba(23,19,10,.92)'
+    ctx.strokeStyle = '#e2b54a'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.roundRect(x - w / 2, y - 30, w, 26, 13)
+    ctx.moveTo(coach.x - 7, y - 4); ctx.lineTo(coach.x, y + 6); ctx.lineTo(coach.x + 7, y - 4)
+    ctx.fill(); ctx.stroke()
+    ctx.fillStyle = '#ffe9a8'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(coach.text, x, y - 17)
+    ctx.restore()
   }
 
   // ---------- drawing ----------
@@ -596,12 +878,29 @@
 
   function drawPad(pad, i) {
     const sel = selected === i
+    const big = inputMode === 'touch' ? 1.2 : 1
+    // controller: the spot Y will open glows
+    if (inputMode === 'pad' && selected < 0 && mode === 'play' && i === nearestPad(g.hero.x, g.hero.y, Infinity)) {
+      const a = 0.55 + Math.sin(g.time * 6) * 0.35
+      ctx.save()
+      ctx.translate(pad.x, pad.y)
+      ctx.scale(1, 0.62)
+      ctx.strokeStyle = `rgba(255,255,255,${a})`
+      ctx.lineWidth = 4
+      ctx.beginPath(); ctx.arc(0, 0, 31, 0, Math.PI * 2); ctx.stroke()
+      ctx.restore()
+      ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2
+      ctx.beginPath(); ctx.arc(pad.x + 24, pad.y - 18, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+      ctx.fillStyle = '#fde047'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+      ctx.fillText('Y', pad.x + 24, pad.y - 17.5)
+      ctx.textBaseline = 'alphabetic'
+    }
     if (!pad.tower) {
       const pulse = !g.started ? 1 + Math.sin(g.time * 4 + i) * 0.08 : 1
       shadow(pad.x, pad.y + 4, 20, 8)
       ctx.save()
       ctx.translate(pad.x, pad.y)
-      ctx.scale(pulse, pulse * 0.62)
+      ctx.scale(pulse * big, pulse * big * 0.62)
       ctx.fillStyle = 'rgba(30,41,59,.82)'
       ctx.strokeStyle = sel ? '#ffffff' : '#fde047'
       ctx.lineWidth = sel ? 3.5 : 2.5
@@ -669,10 +968,13 @@
       ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2
       ctx.beginPath(); ctx.ellipse(e.x, e.y + 2, e.r + 5, (e.r + 5) * 0.45, 0, 0, Math.PI * 2); ctx.stroke()
     }
-    const bw = Math.max(26, e.r * 2)
-    ctx.fillStyle = '#0f172a'; ctx.fillRect(e.x - bw / 2, top - 6, bw, 5)
-    ctx.fillStyle = e.hp / e.maxHp > 0.5 ? '#22c55e' : e.hp / e.maxHp > 0.25 ? '#facc15' : '#ef4444'
-    ctx.fillRect(e.x - bw / 2 + 1, top - 5, (bw - 2) * Math.max(0, e.hp / e.maxHp), 3)
+    // health bar only once it has been hit, so a crowd doesn't turn into a wall of bars
+    if (e.hp < e.maxHp - 0.01) {
+      const bw = Math.max(26, e.r * 2)
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(e.x - bw / 2, top - 6, bw, 5)
+      ctx.fillStyle = e.hp / e.maxHp > 0.5 ? '#22c55e' : e.hp / e.maxHp > 0.25 ? '#facc15' : '#ef4444'
+      ctx.fillRect(e.x - bw / 2 + 1, top - 5, (bw - 2) * Math.max(0, e.hp / e.maxHp), 3)
+    }
     const pips = []
     if (e.rules.has('single')) pips.push('#facc15')
     if (e.rules.has('beige')) pips.push('#e7e5e4')
@@ -784,7 +1086,8 @@
     const out = b.dur < 50 && b.t > b.dur - 0.3 ? (b.dur - b.t) / 0.3 : 1
     const w = Math.min(vw * 0.86, b.kind === 'wave' ? 360 : 460)
     const cx = vw / 2
-    const cy = b.kind === 'wave' ? 56 : vh * 0.42
+    const mapTop = Math.max(0, (cam.oy - cam.y) * cam.s)
+    const cy = b.kind === 'wave' ? mapTop + 56 : vh * 0.42
     ctx.save()
     ctx.globalAlpha = Math.max(0, out)
     ctx.translate(cx, cy)
@@ -830,7 +1133,11 @@
     // Range ring for the open spot (or the spot the hero is boosting).
     if (selected >= 0) {
       const p = g.pads[selected]
-      const r = p.tower ? HOA.towerStats(p.tower).range : TOWERS[0].range
+      let r = p.tower ? HOA.towerStats(p.tower).range : TOWERS[0].range
+      if (previewIdx >= 0) {
+        const act = HOA.slotAction(p, previewIdx)
+        r = HOA.towerStats({ defIdx: previewIdx, tier: act.mode === 'upgrade' || act.mode === 'max' ? 2 : 1 }).range
+      }
       ctx.fillStyle = 'rgba(253,224,71,.08)'; ctx.strokeStyle = 'rgba(253,224,71,.7)'; ctx.lineWidth = 2; ctx.setLineDash([6, 5])
       ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash([])
     }
@@ -843,6 +1150,7 @@
     items.sort((a, b) => a.y - b.y)
     for (const it of items) it.fn()
     drawFx('air')
+    drawCoach()
     if (moveTarget) {
       ctx.strokeStyle = 'rgba(253,224,71,.6)'; ctx.lineWidth = 2
       ctx.beginPath(); ctx.ellipse(moveTarget.x, moveTarget.y, 8, 4, 0, 0, Math.PI * 2); ctx.stroke()
@@ -871,15 +1179,17 @@
     drawBanner(vw, vh)
   }
 
+  let lastSave = 0
   function hud() {
     if (!g) return
-    $('wave').textContent = `${Math.min(g.wave + 1, g.map.waves.length)}/${g.map.waves.length}`
+    $('wave').textContent = g.endless ? `${g.wave + 1}` : `${Math.min(g.wave + 1, g.map.waves.length)}/${g.map.waves.length}`
+    if (performance.now() - lastSave > 1000) { lastSave = performance.now(); saveRun() }
     $('cash').textContent = g.cash
     $('lives').textContent = g.lives
   }
 
   // Test hook for automated checks (speed up time, give cash).
-  window.__hoa = { get g() { return g }, startMap, select, step: dt => step(dt) }
+  window.__hoa = { get g() { return g }, get selected() { return selected }, startMap, select, step: dt => step(dt) }
 
   let last = performance.now()
   function loop(now) {
