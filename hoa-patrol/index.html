@@ -32,7 +32,7 @@
       #mapName { overflow: hidden; text-overflow: ellipsis; }
       .ghost { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 12px; font: 600 .82rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
       .ghost:hover, .ghost:focus-visible, .ghost[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); outline: none; }
-      @media (max-width: 420px) { h1 { font-size: 1rem; } .beta { margin-left: 5px; padding: 3px 5px 2px; } header { gap: 6px; } .back { font-size: .8rem; } .stats { gap: 8px; font-size: .8rem; } .ghost { padding: 6px 9px; } }
+      @media (max-width: 420px) { #mapName { display: none; } h1 { font-size: 1rem; } .beta { margin-left: 5px; padding: 3px 5px 2px; } header { gap: 6px; } .back { font-size: .8rem; } .stats { gap: 8px; font-size: .8rem; } .ghost { padding: 6px 9px; } }
       .stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; max-width: 1100px; }
       .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 12px; touch-action: none; background: #101216; }
       .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(11,12,16,.6); z-index: 5; border-radius: 12px; padding: 8px; }
@@ -44,10 +44,15 @@
       .btn:focus-visible, .ghost:focus-visible, .map:focus-visible, .dock button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
       .btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
       .hidden { display: none !important; }
-      .maps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 8px; }
+      .maps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0 8px; }
+      @media (max-width: 560px) { .maps { grid-template-columns: repeat(2, 1fr); } }
+      .map i.st { display: block; font-style: normal; }
+      .map.endless b { color: var(--gold); }
+      .modes { display: flex; justify-content: center; align-items: center; gap: 6px; flex-wrap: wrap; font-size: .8rem; color: var(--muted); }
+      .resume { margin: 2px 0 8px; }
       .map { appearance: none; padding: 0; background: #1b1e25; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; color: var(--text); cursor: pointer; text-align: left; font: inherit; display: flex; flex-direction: column; }
       .map img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
-      .map span { display: block; padding: 5px 7px 7px; font-size: .78rem; color: var(--muted); line-height: 1.25; }
+      .map > span { display: block; padding: 5px 7px 7px; font-size: .78rem; color: var(--muted); line-height: 1.25; }
       .map b { display: block; color: var(--text); font-size: .86rem; }
       .map .st { color: var(--gold); letter-spacing: 1px; }
       .map:not(:disabled):hover { border-color: var(--gold); }
@@ -70,26 +75,42 @@
       .dock button:disabled { opacity: .42; cursor: default; }
       .dock button.focus { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold) inset; }
       .dock button.sell { color: #ffb1a8; }
+      .dock button.on { border-color: var(--gold); color: var(--gold); }
+      .main { flex: 1 1 auto; min-height: 0; width: 100%; max-width: 1100px; display: flex; flex-direction: column; }
+      .hdr-btns { display: flex; gap: 6px; }
       .dock button .cd { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--gold); border-radius: 0 0 0 12px; }
       .kbd { display: inline; }
       @media (hover: none) { .kbd { display: none; } }
-      @media (max-height: 460px) and (orientation: landscape) { .dock button { min-height: 40px; } .dock button img { height: 18px; } .tip { display: none; } .bar { margin: 3px 0; } }
+      /* phone held sideways: buttons move to a column on the right so the street gets the height */
+      @media (max-height: 460px) and (orientation: landscape) {
+        .main { flex-direction: row; }
+        .dock { width: 128px; flex: 0 0 auto; margin: 0 0 0 6px; }
+        .row { grid-auto-flow: row; grid-auto-rows: 1fr; height: 100%; gap: 4px; }
+        .dock button { min-height: 0; padding: 2px; font-size: .78rem; }
+        .dock button img { height: 16px; }
+        .tip { display: none; }
+        .bar { margin: 2px 0; }
+        h1 { font-size: 1rem; }
+        .back, .ghost { padding-top: 3px; padding-bottom: 3px; }
+      }
     </style>
   </head>
   <body>
     <header>
       <a class="back" href="/">&larr; All games</a>
       <h1>HOA Patrol <span class="beta">Beta</span></h1>
-      <button class="ghost" id="soundBtn" aria-pressed="true">Sound</button>
+      <div class="hdr-btns"><button class="ghost" id="musicBtn" aria-pressed="true">Music</button><button class="ghost" id="soundBtn" aria-pressed="true">Sound</button></div>
     </header>
     <div class="bar">
       <div class="stats"><span id="mapName">Maple Court</span><span>Wave <b id="wave">-</b></span></div>
       <div class="stats">
         <span title="Cash"><img src="sprites/icons/coins.webp" alt="Cash" /><b id="cash">0</b></span>
         <span title="Lives"><img src="sprites/icons/heart.webp" alt="Lives" /><b id="lives">0</b></span>
+        <button class="ghost hidden" id="viewBtn">Whole</button>
         <button class="ghost" id="pauseBtn">Pause</button>
       </div>
     </div>
+    <div class="main">
     <div class="stage" id="stage">
       <canvas id="cv" aria-label="HOA Violation Patrol neighborhood"></canvas>
 
@@ -97,12 +118,16 @@
         <div class="panel">
           <img class="logo" src="sprites/ui/logo.webp" alt="HOA Violation Patrol" />
           <p>Flamingos, hedges and camper trailers are breaking the rules. Build HOA stations along the street and keep the neighborhood up to code.</p>
+          <button class="btn resume hidden" id="resumeRunBtn">Resume</button>
+          <div class="modes"><button class="ghost" id="modeNormal" aria-pressed="true">Normal</button><button class="ghost" id="modeHard" aria-pressed="false">Hard</button><span id="modeTip"></span></div>
           <div class="maps" id="maps"></div>
           <details id="howto">
             <summary>How to play</summary>
             <ul class="help">
               <li><b>Tap a + spot</b> (or click it) to build. Tap it again to upgrade or sell.</li>
-              <li><b>Move the inspector</b>: tap the ground, or WASD / arrow keys, or a gamepad stick.</li>
+              <li><b>Move the inspector</b>: tap the ground, or WASD / arrow keys, or a controller stick.</li>
+              <li><b>Controller</b>: Y build spot (it glows), A whistle, X laser, RB next wave, LB 2x speed, Start pause.</li>
+              <li><b>Keys</b>: N next wave, F 2x speed, B nearest build spot, 1-4 build, X sell, P pause.</li>
               <li>Stand next to a station and it <b>fires twice as fast</b>.</li>
               <li><b>Whistle</b> (Space) stops everyone close to you for a moment.</li>
               <li><b>Laser</b> (E or right-click) marks a target: it takes 25% more from everything.</li>
@@ -119,7 +144,7 @@
         <div class="panel">
           <h2>Paused</h2>
           <p id="pauseTip">Take a break. The flamingos will wait.</p>
-          <div class="btns"><button class="btn" id="resumeBtn">Resume</button><button class="ghost" id="restartBtn">Restart map</button><button class="ghost" id="quitBtn">Maps</button></div>
+          <div class="btns"><button class="btn" id="resumeBtn" data-pad-back>Resume</button><button class="ghost" id="restartBtn">Restart map</button><button class="ghost" id="quitBtn">Maps</button></div>
         </div>
       </div>
 
@@ -127,7 +152,7 @@
         <div class="panel">
           <h2 id="endTitle">Street approved</h2>
           <p id="endMsg"></p>
-          <div class="btns"><button class="btn" id="endMain">Next map</button><button class="ghost" id="endAgain">Play again</button><button class="ghost" id="endMaps">Maps</button></div>
+          <div class="btns"><button class="btn" id="endMain">Next map</button><button class="ghost" id="endAgain">Play again</button><button class="ghost" id="endMaps" data-pad-back>Maps</button></div>
         </div>
       </div>
     </div>
@@ -135,8 +160,10 @@
       <div class="tip" id="tip"></div>
       <div class="row" id="dockRow"></div>
     </div>
+    </div>
     <script src="rules.js"></script>
     <script src="game.js"></script>
+    <script src="/gamepad.js" data-ui="overlay" data-start="#pauseBtn" defer></script>
     <script src="/feedback.js" defer></script>
   </body>
 </html>

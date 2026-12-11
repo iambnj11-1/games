@@ -50,7 +50,7 @@
     },
     {
       id: 'rowhouse', name: 'Brick Row', blurb: 'Row houses. They drive the loop the other way. 7 waves.',
-      cash: 180, lives: 10, hpMult: 1.1,
+      cash: 200, lives: 10, hpMult: 1.1,
       paths: [[...LOOP_CW].reverse()],
       pads: [[470, 645], [790, 565], [1160, 330], [930, 395], [700, 400], [330, 455]],
       hero: [800, 400],
@@ -127,15 +127,20 @@
     return best
   }
 
-  function newGame(mapIdx) {
+  // opts.hard: tougher enemies, less starting cash. opts.endless: waves never stop, each one tougher.
+  const HARD = { hp: 1.3, cash: 0.85 }
+  function newGame(mapIdx, opts = {}) {
     const map = MAPS[mapIdx]
+    const hard = !!opts.hard
+    const endless = !!opts.endless
     const g = {
-      mapIdx, map,
+      mapIdx, map, hard, endless,
+      hpMult: (map.hpMult || 1) * (hard ? HARD.hp : 1),
       pads: map.pads.map((p, i) => ({ x: p.x, y: p.y, anchor: map.padAnchors[i], tower: null })),
       enemies: [],
       events: [],
       hero: { x: map.hero.x, y: map.hero.y, vx: 0, vy: 0, facing: 1, r: RULES.heroR },
-      cash: map.cash, lives: map.lives, maxLives: map.lives, points: 0,
+      cash: hard ? Math.round((map.cash * HARD.cash) / 5) * 5 : map.cash, lives: map.lives, maxLives: map.lives, points: 0,
       wave: 0, started: false, spawnQueue: [], spawnTimer: 0, waveGap: 0, betweenWaves: false,
       over: false, won: false, time: 0,
       whistleCd: 0, laserCd: 0, nextId: 1
@@ -151,13 +156,25 @@
 
   function queueWave(g, index) {
     g.spawnQueue = []
-    for (const [type, count, gap, path = 0] of g.map.waves[index]) {
+    for (const [type, count, gap, path = 0] of waveList(g, index)) {
       for (let i = 0; i < count; i++) g.spawnQueue.push({ type, gap, path })
     }
     g.spawnTimer = 0.7
     g.betweenWaves = false
     g.events.push({ t: 'wave', n: index + 1 })
   }
+
+  // Endless: after the map's own waves, reuse them from wave 3 on, with more enemies, shorter gaps,
+  // and +12% health for every extra wave.
+  function waveList(g, index) {
+    const list = g.map.waves
+    if (index < list.length) return list[index]
+    const extra = index - list.length + 1
+    const base = list[2 + ((index - list.length) % (list.length - 2))]
+    return base.map(([type, count, gap, path]) => [type, Math.ceil(count * (1 + extra * 0.15)), Math.max(0.28, gap * (1 - Math.min(0.4, extra * 0.04))), path])
+  }
+  const waveHp = (g, index) => (g.endless && index >= g.map.waves.length ? 1 + (index - g.map.waves.length + 1) * 0.12 : 1)
+  const totalWaves = g => (g.endless ? Infinity : g.map.waves.length)
 
   // Skip the rest of the break between waves.
   function callWaveNow(g) {
@@ -171,7 +188,7 @@
     g.enemies.push({
       id: g.nextId++, type, path: pathIdx,
       x: from ? from.x : path[0].x, y: from ? from.y : path[0].y, seg: from ? from.seg : 0,
-      hp: def.hp * (g.map.hpMult || 1), maxHp: def.hp * (g.map.hpMult || 1), armor: def.armor, speed: def.speed, r: def.r,
+      hp: def.hp * g.hpMult * waveHp(g, g.wave), maxHp: def.hp * g.hpMult * waveHp(g, g.wave), armor: def.armor, speed: def.speed, r: def.r,
       slowTimer: 0, slowFactor: 1, stunTimer: 0, markedTimer: 0, hitTimer: 0,
       facing: 1, rules: new Set(), age: Math.random() * 2, remain: 0
     })
@@ -334,7 +351,7 @@
         g.spawnTimer = next.gap
       }
     } else if (g.enemies.length === 0) {
-      if (g.wave + 1 >= g.map.waves.length) {
+      if (g.wave + 1 >= totalWaves(g)) {
         g.won = true
         g.points += g.lives * 50
         g.events.push({ t: 'won' })
@@ -443,6 +460,6 @@
 
   globalThis.HOA = {
     W, H, TOWERS, ENEMIES, MAPS, RULES,
-    newGame, startWaves, callWaveNow, update, padAction, sell, slotAction, sellRefund, towerStats, whistle, laser, laserAutoTarget, heroEnforces, stars
+    HARD, totalWaves, newGame, startWaves, callWaveNow, update, padAction, sell, slotAction, sellRefund, towerStats, whistle, laser, laserAutoTarget, heroEnforces, stars
   }
 })()

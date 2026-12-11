@@ -27,16 +27,16 @@ function coverage(map, pad) {
   return n
 }
 
-function play(mapIdx, bot, seed = 1) {
+function play(mapIdx, bot, seed = 1, opts = {}) {
   let r = seed
   Math.random = () => ((r = (r * 16807) % 2147483647) / 2147483647)
-  const g = newGame(mapIdx)
+  const g = newGame(mapIdx, opts)
   const padOrder = g.pads.map((p, i) => [i, coverage(g.map, p)]).sort((a, b) => b[1] - a[1]).map(x => x[0])
   startWaves(g)
   const dt = 1 / 60
   let built = 0
   let tick = 0
-  while (!g.over && !g.won && g.time < 1200) {
+  while (!g.over && !g.won && g.time < (opts.endless ? 4000 : 1200)) {
     if (bot !== 'idle' && tick++ % 6 === 0) {
       const next = padOrder[built]
       if (next != null && g.cash >= TOWERS[ORDER[built % ORDER.length]].cost) {
@@ -64,6 +64,7 @@ function play(mapIdx, bot, seed = 1) {
     update(g, dt)
     g.events.length = 0
   }
+  if (opts.endless) return `reached wave ${g.wave + 1}`
   return g.won ? `cash ${g.cash} WIN ${g.lives}/${g.maxLives} lives, ${stars(g)} stars, ${g.points} pts` : `LOST on wave ${g.wave + 1}/${g.map.waves.length}`
 }
 
@@ -77,5 +78,8 @@ for (let m = 0; m < MAPS.length; m++) {
     if (bot === 'active' && results.some(x => x.startsWith('LOST'))) ok = false
   }
 }
+console.log('\nHard mode (active bot):')
+for (let m = 0; m < MAPS.length; m++) console.log(`  ${MAPS[m].name.padEnd(13)} ${play(m, 'active', 1, { hard: true })}`)
+console.log(`\nEndless on Cracked Lane (active bot): ${play(2, 'active', 1, { endless: true })}`)
 console.log(ok ? '\nBalance check passed.' : '\nBalance check FAILED.')
 process.exit(ok ? 0 : 1)
