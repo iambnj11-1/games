@@ -78,11 +78,46 @@ export function makeRider({ shirt = 0xffffff, cap = 0xd62828, bike = 0xd62828, p
     shoe.position.set(0, -0.66, 0.56); pivot.add(shoe)
     legs.push(pivot)
   }
-  group.traverse(o => { if (o.isMesh) o.castShadow = true })
-  return { group, lean, legs, wheels, body }
+  // boost flames behind the back wheel (hidden until boosting)
+  const flame = new THREE.Group()
+  const fm1 = new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })
+  const fm2 = new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+  for (const sx of [-0.18, 0.18]) {
+    const outer = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.1, 8), fm1); outer.rotation.x = -Math.PI / 2; outer.position.set(sx, 0.45, -1.55)
+    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.7, 8), fm2); inner.rotation.x = -Math.PI / 2; inner.position.set(sx, 0.45, -1.35)
+    flame.add(outer, inner)
+  }
+  flame.visible = false
+  lean.add(flame)
+
+  // merge the still parts of each moving piece into one mesh (fewer draw calls on phones)
+  bake(lean); bake(body); for (const w of wheels) bake(w); for (const l of legs) bake(l)
+  group.traverse(o => { if (o.isMesh && !o.material.blending) o.castShadow = true })
+  return { group, lean, legs, wheels, body, flame }
 }
 
-export function animateRider(r, dt, speed, steer, air) {
+// Merge a group's direct mesh children (plain colored ones) into one vertex-colored mesh.
+const bakedMat = new THREE.MeshLambertMaterial({ vertexColors: true })
+function bake(g) {
+  const parts = g.children.filter(o => o.isMesh && o.material.isMeshLambertMaterial && !o.material.map)
+  if (parts.length < 2) return
+  const geos = parts.map(m => {
+    m.updateMatrix()
+    const geo = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone())
+    geo.deleteAttribute('uv'); geo.applyMatrix4(m.matrix)
+    const c = m.material.color, n = geo.attributes.position.count, cs = new Float32Array(n * 3)
+    for (let i = 0; i < n; i++) { cs[i * 3] = c.r; cs[i * 3 + 1] = c.g; cs[i * 3 + 2] = c.b }
+    geo.setAttribute('color', new THREE.BufferAttribute(cs, 3))
+    for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'color'].includes(k)) geo.deleteAttribute(k)
+    return geo
+  })
+  for (const m of parts) g.remove(m)
+  g.add(new THREE.Mesh(mergeGeometries(geos), bakedMat))
+}
+
+export function animateRider(r, dt, speed, steer, air, boosting) {
+  r.flame.visible = !!boosting
+  if (boosting) { const f = 0.8 + Math.random() * 0.5; r.flame.scale.set(1, 1, f) }
   r.phase = (r.phase || 0) + dt * speed * 0.55
   r.legs[0].rotation.x = Math.sin(r.phase) * 0.45
   r.legs[1].rotation.x = Math.sin(r.phase + Math.PI) * 0.45
@@ -173,8 +208,8 @@ const LEAF = new THREE.IcosahedronGeometry(1, 0)
 const CONE = new THREE.ConeGeometry(0.5, 1, 10)
 const CYL = new THREE.CylinderGeometry(0.5, 0.5, 1, 10)
 
-const HOUSE_COLORS = [0x8fb3d9, 0xf2d0a4, 0xe6a3a3, 0xb6d7a8, 0xf5f0e1, 0xc9b6e4, 0xf4c27a]
-const ROOF_COLORS = [0x5a3d33, 0x7a2e2e, 0x394a5c, 0x4d4d4d]
+const HOUSE_COLORS = [0x6fb3f2, 0xffd08a, 0xff9e9e, 0x9fe08a, 0xfff3d6, 0xc7a8ff, 0xffb85c, 0x7fe0d0]
+const ROOF_COLORS = [0xb0412e, 0x7a2e2e, 0x35577d, 0x5a3d33, 0x2f6b4f]
 
 // A house at (x, z) whose front faces angle ry.
 export function addHouse(batch, x, z, ry, rnd) {
@@ -265,5 +300,71 @@ export function rampGeometry(w = 5, len = 6, h = 1.6) {
   ]
   g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3))
   g.computeVertexNormals()
+  return g
+}
+
+// ---------- extra scenery for a brighter, busier look ----------
+const POLE = new THREE.CylinderGeometry(0.1, 0.14, 1, 6)
+const SPHERE = new THREE.SphereGeometry(1, 10, 8)
+export function addLamp(batch, x, z, ry) {
+  batch.add(POLE, 0x3a3f47, mat(x, 3, z, 0, 1, 6, 1))
+  const c = Math.cos(ry), s = Math.sin(ry)
+  batch.add(BOX, 0x3a3f47, mat(x + s * 0.7, 6, z + c * 0.7, ry, 0.15, 0.15, 1.5))
+  batch.add(BOX, 0xfff2b3, mat(x + s * 1.35, 5.85, z + c * 1.35, ry, 0.45, 0.18, 0.6))
+}
+export function addBush(batch, x, z, rnd) {
+  const s = 0.7 + rnd() * 0.5
+  batch.add(SPHERE, 0x3f9a3a, mat(x, 0.5 * s, z, 0, 1.1 * s, 0.8 * s, 1.1 * s))
+  const flower = [0xff5fa2, 0xffd23f, 0xff6b3d, 0xffffff, 0xb28dff][(rnd() * 5) | 0]
+  for (let i = 0; i < 4; i++) batch.add(SPHERE, flower, mat(x + (rnd() - 0.5) * 1.4 * s, 0.9 * s, z + (rnd() - 0.5) * 1.4 * s, 0, 0.18, 0.18, 0.18))
+}
+// a string of triangle flags between two points, sagging in the middle
+export function addBunting(batch, a, b, h) {
+  const cols = [0xff4757, 0xffa502, 0xffd23f, 0x2ed573, 0x1e90ff, 0xa55eea]
+  const n = 14, dx = b.x - a.x, dz = b.z - a.z, ry = Math.atan2(dx, dz)
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, y = h - Math.sin(t * Math.PI) * 1.2
+    batch.add(CONE, cols[i % cols.length], mat(a.x + dx * t, y - 0.3, a.z + dz * t, ry, 0.38, 0.55, 0.06, Math.PI))
+    if (i < n) { // rope to the next flag
+      const t2 = (i + 1) / n, y2 = h - Math.sin(t2 * Math.PI) * 1.2, len = Math.hypot(dx / n, dz / n, y2 - y)
+      batch.add(BOX, 0xffffff, mat(a.x + dx * (t + t2) / 2, (y + y2) / 2, a.z + dz * (t + t2) / 2, ry, 0.03, 0.03, len, -Math.atan2(y2 - y, Math.hypot(dx / n, dz / n))))
+    }
+  }
+}
+
+// Sky dome with a vertical gradient, puffy clouds and hills on the horizon (not fogged).
+export function makeSky() {
+  const g = new THREE.Group()
+  const geo = new THREE.SphereGeometry(900, 32, 16)
+  const top = new THREE.Color(0x2f8ff0), mid = new THREE.Color(0x8fd3ff), low = new THREE.Color(0xffe9c2)
+  const cs = [], pos = geo.attributes.position, c = new THREE.Color()
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i) / 900
+    if (y > 0.15) c.lerpColors(mid, top, Math.min(1, (y - 0.15) / 0.6)); else c.lerpColors(low, mid, Math.max(0, (y + 0.05) / 0.2))
+    cs.push(c.r, c.g, c.b)
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cs, 3))
+  g.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })))
+  // clouds
+  const cloudParts = [], rnd = (() => { let s = 3; return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646 })()
+  for (let k = 0; k < 16; k++) {
+    const a = rnd() * Math.PI * 2, r = 520 + rnd() * 200, y = 110 + rnd() * 120
+    const cx = Math.cos(a) * r, cz = Math.sin(a) * r
+    for (let j = 0; j < 6; j++) {
+      const b = SPHERE.clone(); const s = 18 + rnd() * 22
+      b.applyMatrix4(mat(cx + (rnd() - 0.5) * 70, y + rnd() * 12, cz + (rnd() - 0.5) * 70, 0, s * 1.6, s * 0.8, s))
+      b.deleteAttribute('uv'); cloudParts.push(b)
+    }
+  }
+  g.add(new THREE.Mesh(mergeGeometries(cloudParts), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, transparent: true, opacity: 0.95 })))
+  // rolling hills ring
+  const hills = []
+  for (let k = 0; k < 28; k++) {
+    const a = (k / 28) * Math.PI * 2 + rnd() * 0.1, r = 600 + rnd() * 80
+    const h = SPHERE.clone(); const s = 70 + rnd() * 60
+    h.applyMatrix4(mat(Math.cos(a) * r, -10, Math.sin(a) * r, 0, s * 1.8, s * (0.45 + rnd() * 0.4), s))
+    h.deleteAttribute('uv'); hills.push(h)
+  }
+  g.add(new THREE.Mesh(mergeGeometries(hills), new THREE.MeshBasicMaterial({ color: 0x7fbf6a, fog: false })))
   return g
 }

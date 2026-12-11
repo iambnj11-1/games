@@ -30,17 +30,24 @@ npm run build    # builds into dist/paperboy-3d/ (the repo build copies it onto 
 Save key: `pb3d.save.v1` (best time, wins, races). Sound setting: `pb3d.sound`.
 Test hook: `window.__pb` (`__pb.G.steps = 4` runs the game 4x faster for bots).
 
-## How it plays (release 1)
-- Auto pedal. Steer left/right, brake if you need it.
-- Coins: +1 coin, a little more top speed (max 10 coins), +8 boost. They come back after 10 seconds.
-- Boost bar: 3 charges. Boost button uses one.
-- Papers: 10 in your bag each lap. Throw hits the closest mailbox ahead (+20 boost). Bag refills at the start line.
-- Arrow pads: free boost. Ramps: big air, small boost when you land.
-- Cones: bonk, you lose most of your speed.
-- Rivals Jaz, Theo and Rosa stay close (they speed up when behind, slow down when far ahead).
+## How it plays (release 2)
+- A pack of 8 riders (you + Rosa, Theo, Jaz, Milo, Priya, Dex, Lulu). You start 7th.
+- Easy / Normal / Hard on the menu (`DIFFICULTY` at the top of `src/main.js`). Rivals catch up when behind you, ease off when far ahead, and fire their own boosts every few seconds. Best time is kept per difficulty.
+- Coins: a little more top speed up to 10 (HUD shows 7/10, then MAX), +8 boost. They come back after 10 seconds.
+- Boost bar: 3 charges, the label shows how many are ready.
+- Papers: 10 a lap. Throw when the green ring shows over a mailbox (3 to 17 units ahead): a hit flips the mailbox flag up and gives +20 boost, a miss lands on the lawn.
+- Arrow pads: free boost. Ramps: air, and a small boost when you land.
+- Cones, mailboxes, lamp posts and flag poles: Bonk, you lose speed. You can't ride past the front lawns.
+- Results list all 8 riders, with the gap behind the winner.
+
+Controls:
+- Keyboard: ← → / A D steer, ↓ / S brake, Space or Shift boost, F / E throw, Esc / P pause. You pedal on your own.
+- Touch: arrow buttons, Brake, Throw, Boost. You pedal on your own.
+- Controller: left stick or d-pad steer, **RT gas**, LT brake (both analog), A boost, X or B throw, Start pause. Rumble on bumps, landings and boosts (Chrome/Edge).
+- Steering eases in (no snapping to full lock); the stick has a small dead zone and a soft curve. Numbers at the top of `src/input.js`.
 
 ## Ideas for next releases
-1. Drift + mini-turbo (hold a button in turns, release for a boost), the classic kart feel.
+1. Drift + mini-turbo (hold a button in turns, release for a boost), the classic kart feel. RB is free for it on a controller.
 2. Items from a "?" newspaper bundle: e.g. paper toss that knocks a rival wobbly, sprinkler trap, dog that chases the leader.
 3. Hazards from the reference picture: sprinklers (slow + splash), a dog that runs across the road, parked cars.
 4. More tracks (downtown, park, beach boardwalk) and a 3-race cup.
