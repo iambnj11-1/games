@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1120" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/concretekings/favicon.svg" />
+    <link rel="preload" as="image" href="sprites/player/paperboy-red-bike.webp" />
+    <title>Paperboy RPG · Games by B</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0b1120; --panel: #0f172a; --line: rgba(148, 163, 184, .22); --text: #f8fafc; --muted: #94a3b8; --gold: #facc15; --sky: #38bdf8; --good: #4ade80; --bad: #f87171; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+      body {
+        background: radial-gradient(circle at 20% 0%, rgba(56, 189, 248, .12), transparent 45%), radial-gradient(circle at 85% 100%, rgba(250, 204, 21, .09), transparent 45%), var(--bg);
+        color: var(--text); font: 16px/1.4 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex; flex-direction: column; align-items: center; height: 100dvh;
+        padding: max(8px, env(safe-area-inset-top)) 8px max(6px, env(safe-area-inset-bottom));
+        user-select: none; -webkit-user-select: none;
+      }
+      header, .bar, .dock, .stage { width: 100%; max-width: 1100px; }
+      header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+      .back { color: var(--muted); text-decoration: none; font-size: .9rem; padding: 6px 0; white-space: nowrap; }
+      .back:hover, .back:focus-visible { color: var(--gold); }
+      h1 { font: 800 clamp(1rem, 4.6vw, 1.35rem)/1 Inter, system-ui, sans-serif; letter-spacing: -.01em; margin: 0; white-space: nowrap; display: flex; align-items: center; min-width: 0; }
+      .beta { display: inline-block; margin-left: 8px; padding: 4px 7px 3px; border: 1px solid var(--gold); border-radius: 999px; color: var(--gold); font: 700 .55rem/1 system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+      .bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; padding: 6px 10px; background: rgba(15, 23, 42, .86); border: 1px solid var(--line); border-radius: 12px; }
+      .stats { display: flex; align-items: center; gap: 12px; font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); white-space: nowrap; min-width: 0; }
+      .stats b { color: var(--text); }
+      .stats .hp b { color: var(--bad); letter-spacing: 1px; }
+      .stats img { width: 20px; height: 20px; object-fit: contain; vertical-align: -5px; margin-right: 3px; }
+      #dayName { overflow: hidden; text-overflow: ellipsis; }
+      .ghost { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 12px; font: 600 .82rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; text-decoration: none; display: inline-block; }
+      .ghost:hover, .ghost:focus-visible, .ghost[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); outline: none; }
+      @media (max-width: 440px) { h1 { font-size: .98rem; } .beta { margin-left: 5px; padding: 3px 5px 2px; } header { gap: 6px; } .back { font-size: .8rem; } .stats { gap: 7px; font-size: .8rem; } .stats img { width: 16px; height: 16px; } .ghost { padding: 6px 9px; } .bar { padding: 5px 8px; } }
+      .stage { position: relative; flex: 1 1 auto; min-height: 0; }
+      .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 12px; touch-action: none; background: #3f7d3a; }
+      .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(11, 17, 32, .55); z-index: 5; border-radius: 12px; padding: 8px; }
+      .panel { background: rgba(15, 23, 42, .97); border: 2px solid rgba(250, 204, 21, .75); border-radius: 16px; padding: 14px 16px; width: min(100%, 620px); max-height: 100%; overflow-y: auto; box-shadow: 0 14px 34px rgba(0, 0, 0, .5); text-align: center; }
+      .panel h2 { margin: 0 0 4px; font: 900 clamp(1.4rem, 6vw, 2rem)/1.05 Inter, system-ui, sans-serif; color: var(--gold); letter-spacing: -.01em; }
+      .panel .sub { margin: 0 0 10px; font-weight: 700; font-size: .9rem; color: #e2e8f0; }
+      .panel p { margin: 0 0 10px; color: var(--muted); font-size: .9rem; }
+      .btn { appearance: none; border: 0; background: var(--gold); color: #1e293b; font: 800 1rem/1 system-ui, sans-serif; padding: 13px 22px; border-radius: 12px; cursor: pointer; }
+      .btn:hover { background: #fde047; }
+      .btn:focus-visible, .ghost:focus-visible, .card:focus-visible, .rider:focus-visible, .dock button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+      .btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 10px; align-items: center; }
+      .hidden { display: none !important; }
+      .riders { display: flex; gap: 6px; overflow-x: auto; padding: 4px 2px 8px; margin: 0 0 4px; scrollbar-width: thin; }
+      .rider { appearance: none; flex: 0 0 auto; width: 62px; height: 70px; border-radius: 12px; border: 2px solid var(--line); background: #1e293b; cursor: pointer; padding: 3px; }
+      .rider img { width: 100%; height: 100%; object-fit: contain; }
+      .rider[aria-pressed="true"] { border-color: var(--gold); background: #273449; }
+      .label { font-size: .78rem; color: var(--muted); text-align: left; margin: 2px 0 2px; font-weight: 600; }
+      .week { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin: 4px 0 8px; }
+      .week div { border: 1px solid var(--line); border-radius: 10px; padding: 5px 2px; font-size: .75rem; color: var(--muted); background: #131c30; }
+      .week div b { display: block; color: var(--text); font-size: .85rem; }
+      .week div.now { border-color: var(--gold); }
+      .week .st { color: var(--gold); letter-spacing: 1px; }
+      .report { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0 10px; }
+      .report div { background: #131c30; border: 1px solid var(--line); border-radius: 10px; padding: 6px 4px; font-size: .72rem; color: var(--muted); }
+      .report b { display: block; font-size: 1.05rem; color: var(--text); }
+      .cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; margin: 4px 0; }
+      @media (max-width: 560px) { .card small { display: none; } .card img { height: 44px; } .cards { grid-template-columns: repeat(3, 1fr); gap: 5px; } .card { padding: 5px 3px 6px; } .card b { font-size: .72rem; } .report { gap: 4px; } .report div { font-size: .62rem; padding: 5px 2px; } .report b { font-size: .9rem; } .panel { padding: 12px 10px; } }
+      .card { appearance: none; text-align: center; background: #1e293b; border: 2px solid var(--line); border-radius: 12px; padding: 6px 6px 8px; color: var(--text); cursor: pointer; font: inherit; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+      .card img { width: 100%; height: 58px; object-fit: contain; }
+      .card b { font-size: .8rem; line-height: 1.15; }
+      .card small { font-size: .68rem; color: var(--muted); line-height: 1.2; }
+      .card .lv { font-size: .7rem; color: var(--sky); font-weight: 700; letter-spacing: 1px; }
+      .card .cost { font-size: .82rem; font-weight: 800; color: var(--gold); }
+      .card:not(:disabled):hover { border-color: var(--gold); transform: translateY(-1px); }
+      .card:disabled { cursor: default; opacity: .5; }
+      .card.max .cost { color: var(--good); }
+      .help { text-align: left; font-size: .84rem; color: var(--muted); margin: 0; padding-left: 18px; }
+      .help li { margin: 2px 0; }
+      .help b { color: var(--text); }
+      details { text-align: left; margin-top: 8px; }
+      summary { cursor: pointer; color: var(--gold); font-size: .88rem; font-weight: 600; }
+      .dock { display: none; margin-top: 6px; gap: 6px; grid-template-columns: 1fr .8fr 1fr; }
+      .touch.playing .dock { display: grid; }
+      .dock button { appearance: none; border: 1px solid var(--line); background: #1e293b; color: var(--text); border-radius: 14px; font: 800 .95rem/1.1 system-ui, sans-serif; min-height: 58px; touch-action: none; display: flex; align-items: center; justify-content: center; gap: 6px; }
+      .dock button img { width: 30px; height: 22px; object-fit: contain; }
+      .dock button.hop { background: var(--gold); color: #1e293b; border-color: var(--gold); }
+      .dock button.down { filter: brightness(1.35); transform: scale(.97); }
+      .hint { font-size: .75rem; color: var(--muted); text-align: center; margin-top: 4px; }
+      .touch .kbd { display: none; }
+      .tip { font-size: .8rem; color: var(--muted); margin-top: 6px; }
+      @media (max-height: 460px) and (orientation: landscape) { .dock button { min-height: 44px; } .bar { margin: 3px 0; padding: 3px 8px; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="back" href="/">&larr; All games</a>
+      <h1>Paperboy RPG <span class="beta">Beta</span></h1>
+      <button class="ghost" id="soundBtn" aria-pressed="true">Sound</button>
+    </header>
+    <div class="bar">
+      <div class="stats"><span id="dayName">Monday</span></div>
+      <div class="stats">
+        <span title="Tips"><b id="cash">$15</b></span>
+        <span class="hp" title="Bike health"><b id="hp">♥♥♥</b></span>
+        <span title="Papers left"><img src="sprites/props/newspaper-small.webp" alt="Papers" /><b id="papers">0</b></span>
+        <button class="ghost" id="pauseBtn">Pause</button>
+      </div>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="cv" aria-label="Paperboy RPG street"></canvas>
+
+      <div class="overlay" id="titleO">
+        <div class="panel">
+          <h2>PAPERBOY RPG</h2>
+          <div class="sub">Cul-de-Sac Hustle · 5-day route and upgrade shop</div>
+          <p>Throw papers onto porches and into mailboxes for tips. Hop dogs, sprinklers and HOA traps. Spend your tips on upgrades between days.</p>
+          <div class="label">Pick your rider</div>
+          <div class="riders" id="riders"></div>
+          <div class="week" id="titleWeek"></div>
+          <div class="btns">
+            <button class="btn" id="continueBtn" data-pad-default>Start Monday</button>
+            <button class="ghost hidden" id="newBtn">New week</button>
+          </div>
+          <details>
+            <summary>How to play</summary>
+            <ul class="help">
+              <li><b>Steer</b>: A / D (or drag on the street on a phone). <b>W / S</b> pedal faster or slower and aim the throw ahead or behind.</li>
+              <li><b>Throw</b>: Left / Right arrows (or Q / E, or the Throw buttons). Mailboxes pay the most, porches pay too.</li>
+              <li><b>Hop</b>: Space. Hop over dogs, sprinklers, HOA signs and cars.</li>
+              <li>Missed a window? That's a fine. Hitting a car or a dog costs tips too.</li>
+              <li>Hit a <b>sprinkler</b> or a <b>doghouse</b> with a paper for a bonus. A paper near a dog makes it fetch.</li>
+              <li>Grab paper <b>bundles</b> on the street to refill your bag. Ride over dirt ramps for big air.</li>
+              <li>Deliver in a row for a streak bonus. VIP houses (gold star) tip extra.</li>
+              <li><b>Controller</b>: stick steers, A hop, X / LB throw left, B / RB throw right, Start pause.</li>
+            </ul>
+          </details>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="shopO">
+        <div class="panel">
+          <h2 id="shopTitle">Monday done!</h2>
+          <div class="report" id="report"></div>
+          <div class="label">Upgrade shop · You have <b id="shopCash" style="color: var(--gold)">$0</b></div>
+          <div class="cards" id="cards"></div>
+          <div class="btns">
+            <button class="btn" id="nextBtn" data-pad-default>Start Tuesday</button>
+            <button class="ghost" id="shopTitleBtn">Title</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="pauseO">
+        <div class="panel">
+          <h2>Paused</h2>
+          <p>The papers will wait.</p>
+          <div class="btns">
+            <button class="btn" id="resumeBtn" data-pad-back data-pad-default>Resume</button>
+            <button class="ghost" id="restartBtn">Restart day</button>
+            <button class="ghost" id="guidesBtn" aria-pressed="true">Aim guides</button>
+            <button class="ghost" id="quitBtn">Title</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="endO">
+        <div class="panel">
+          <h2 id="endTitle">Bike wrecked</h2>
+          <p id="endMsg"></p>
+          <div class="report hidden" id="endReport"></div>
+          <div class="btns">
+            <button class="btn" id="endMain" data-pad-default>Try again</button>
+            <button class="ghost" id="endTitleBtn">Title</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="dock" id="dock">
+      <button id="tL"><span>&larr;</span><img src="sprites/props/newspaper-small.webp" alt="" />Throw</button>
+      <button id="tHop" class="hop">Hop</button>
+      <button id="tR">Throw<img src="sprites/props/newspaper-small.webp" alt="" /><span>&rarr;</span></button>
+    </div>
+    <script src="rules.js"></script>
+    <script src="game.js"></script>
+    <script src="/feedback.js" defer></script>
+    <script src="/gamepad.js" data-ui="overlay" data-start="#pauseBtn" defer></script>
+  </body>
+</html>
