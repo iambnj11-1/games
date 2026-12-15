@@ -150,7 +150,7 @@
   </head>
   <body>
     <header>
-      <a class="back" href="/">&larr; Games</a>
+      <a class="back" id="back" href="/">&larr; Back</a>
       <h1 id="title">Play online</h1>
       <button class="ghost hidden" id="shareBtn">Invite</button>
     </header>
@@ -159,13 +159,6 @@
       <div class="card2">
         <h2 id="lobbyTitle">Play a friend</h2>
         <p>Make a room and send the code to a friend. They can play from their own phone.</p>
-        <div class="seg" role="group" aria-label="Game" id="gamePick">
-          <button data-g="c4">Connect Four</button>
-          <button data-g="checkers">Checkers</button>
-          <button data-g="ttt">Tic-Tac-Toe</button>
-          <button data-g="chess">Chess</button>
-          <button data-g="sea">Sea Battle</button>
-        </div>
         <label for="name">Your name</label>
         <input type="text" id="name" maxlength="16" autocomplete="nickname" placeholder="Player" />
         <button class="btn wide" id="makeBtn">Make a room</button>

@@ -22,6 +22,7 @@ Files at the root:
 - `scripts/build.mjs`: builds everything into `dist/`
 - `wrangler.jsonc`: Cloudflare settings (Worker `games`)
 - `worker/`: the only server code. `/api/*` runs it; everything else is static files. `worker/room.js` is the online room for Who's the Rat? (one Durable Object per room code, SQLite-backed so it runs on the Workers Free plan)
+- `online/`: the shared online room page for Connect Four, Checkers, Tic-Tac-Toe, Chess and Sea Battle (`/online/?g=c4|checkers|ttt|chess|sea`). It has no menu card; each solo game links to it with its Online button. `worker/table.js` is its room server.
 
 ## Add a new game
 

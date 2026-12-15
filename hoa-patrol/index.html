@@ -32,7 +32,7 @@
       #mapName { overflow: hidden; text-overflow: ellipsis; }
       .ghost { appearance: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 12px; font: 600 .82rem/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
       .ghost:hover, .ghost:focus-visible, .ghost[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); outline: none; }
-      @media (max-width: 420px) { #mapName { display: none; } h1 { font-size: 1rem; } .beta { margin-left: 5px; padding: 3px 5px 2px; } header { gap: 6px; } .back { font-size: .8rem; } .stats { gap: 8px; font-size: .8rem; } .ghost { padding: 6px 9px; } }
+      @media (max-width: 420px) { #mapName { display: none; } h1 { font-size: 1rem; flex-direction: column; gap: 3px; } .beta { margin-left: 0; padding: 2px 5px 1px; font-size: .5rem; } header { gap: 6px; } .back { font-size: .8rem; } .stats { gap: 8px; font-size: .8rem; } .ghost { padding: 6px 9px; } }
       .stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; max-width: 1100px; }
       .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 12px; touch-action: none; background: #101216; }
       .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(11,12,16,.6); z-index: 5; border-radius: 12px; padding: 8px; }
@@ -98,7 +98,7 @@
   <body>
     <header>
       <a class="back" href="/">&larr; All games</a>
-      <h1>HOA Patrol <span class="beta">Beta</span></h1>
+      <h1>HOA Patrol <span class="beta">Prototype</span></h1>
       <div class="hdr-btns"><button class="ghost" id="musicBtn" aria-pressed="true">Music</button><button class="ghost" id="soundBtn" aria-pressed="true">Sound</button></div>
     </header>
     <div class="bar">

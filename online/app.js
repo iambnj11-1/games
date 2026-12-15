@@ -8,16 +8,17 @@ let game = GAMES[q.get('g')] ? q.get('g') : (localStorage.getItem('online.g') ||
 let code = (q.get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4)
 let ws = null, view = null, seat = null, retry = 0, dead = false, pingT = null, sel = null, lastSeen = null
 let draft = null, promoFor = null, resignArmed = 0
+// Each online game lives inside its solo game; the back link goes there.
+const HOME = { c4: '/connect-four/', checkers: '/checkers/', ttt: '/tic-tac-toe/', chess: '/chess/', sea: '/sea-battle/' }
 
 // ---------- lobby ----------
 $('name').value = localStorage.getItem('online.name') || ''
 function pickGame(g) {
   game = g; localStorage.setItem('online.g', g)
-  document.querySelectorAll('#gamePick button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.g === g)))
   $('title').textContent = GAMES[g].name; document.title = GAMES[g].name + ' online · Games by B'
+  $('back').href = HOME[g]; $('back').title = 'Back to ' + GAMES[g].name
   const u = new URL(location.href); u.searchParams.set('g', g); history.replaceState(null, '', u)
 }
-document.querySelectorAll('#gamePick button').forEach(b => b.addEventListener('click', () => pickGame(b.dataset.g)))
 pickGame(game)
 const myName = () => { const n = $('name').value.trim().slice(0, 16) || 'Player'; localStorage.setItem('online.name', n); return n }
 function showView(id) { for (const v of ['lobby', 'wait', 'play']) $(v).classList.toggle('hidden', v !== id); $('shareBtn').classList.toggle('hidden', id === 'lobby') }
