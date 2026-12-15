@@ -601,7 +601,8 @@
       drawBtn.addEventListener('click', drawOrPass)
       window.__dom = { get s() { return s }, set s(v) { s = v; render() } }
       const roomInUrl = cleanCode(new URLSearchParams(location.search).get('room'))
-      if (roomInUrl.length === 4) goOnline(roomInUrl)
+      if (roomInUrl.length === 4 && savedName()) goOnline(roomInUrl)
+      else if (roomInUrl.length === 4) { prefs.vs = 'friend'; openMenu(); $('pCode').value = roomInUrl; $('pName').focus({ preventScroll: true }) }
       else openMenu()
     </script>
     <script src="/feedback.js" defer></script>
