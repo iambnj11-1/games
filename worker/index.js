@@ -2,10 +2,10 @@
 // Only /api/* reaches this code (see run_worker_first in wrangler.jsonc).
 // /api/rat/* is the room server for "Who's the Rat?": one Durable Object per room code.
 // /api/table/* is the room server for the online board games (worker/table.js):
-// Connect Four, Checkers, Tic-Tac-Toe, Chess and Sea Battle.
+// Connect Four, Checkers, Tic-Tac-Toe, Chess, Sea Battle, and Dominoes (played on its own page).
 export { RatRoom } from './room.js'
 export { TableRoom } from './table.js'
-import { GAMES } from '../online/rules.js'
+import { GAMES } from './games.js'
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ' // no I or O, they look like 1 and 0
 

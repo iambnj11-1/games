@@ -3,7 +3,7 @@
 // The game is saved in the room's storage, so a dropped phone can come back to it.
 // Each player is sent only what rules.hide() lets them see (Sea Battle keeps the other fleet secret).
 import { DurableObject } from 'cloudflare:workers'
-import { GAMES, sameMove } from '../online/rules.js'
+import { GAMES, sameMove } from './games.js'
 
 const ROOM_TTL = 24 * 3600 * 1000 // an untouched room code can be handed out again after a day
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n)

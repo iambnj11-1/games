@@ -81,9 +81,16 @@
       .status .pick { margin: 2px 6px 2px 0; }
       .tile.spinner { box-shadow: 0 0 0 2px rgba(226,181,74,.75), 0 2px 4px rgba(0,0,0,.35); }
       .pop { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); font: 700 2.4rem/1 Impact, "Arial Narrow Bold", sans-serif; color: var(--gold); text-shadow: 0 2px 10px rgba(0,0,0,.6); pointer-events: none; animation: popup 1.1s ease forwards; z-index: 1; }
+      .pop { text-align: center; white-space: nowrap; }
       .pop small { display: block; font: 600 .85rem/1.2 system-ui, sans-serif; color: var(--text); text-align: center; }
       @keyframes popup { 0% { opacity: 0; transform: translate(-50%, -30%) scale(.7); } 20% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -80%); } }
       .sum.hot { color: var(--gold); font-weight: 700; }
+      .field { width: 100%; background: #0f1116; border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 11px 12px; font: 600 1rem/1 system-ui, sans-serif; }
+      .field:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+      .joinrow { display: flex; gap: 8px; } .joinrow .field { text-transform: uppercase; letter-spacing: .2em; flex: 1 1 auto; min-width: 0; }
+      .neterr { color: #ff8a80 !important; margin: 8px 0 0 !important; min-height: 1em; font-size: .85rem !important; }
+      .bigcode { font: 700 2.6rem/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .25em; color: var(--gold); margin: 6px 0 10px; padding-left: .25em; }
+      .btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
       .hidden { display: none; }
       @media (max-width: 420px) { .hand .tile { --u: 26px; } .tile { --u: 19px; } }
       @media (prefers-reduced-motion: reduce) { .tile.new, .end, .pop { animation: none; } }
@@ -94,7 +101,7 @@
       <header>
         <a class="back" href="/">&larr; Games</a>
         <h1>Dominoes</h1>
-        <div class="score">You <b id="sYou">0</b> · CPU <b id="sCpu">0</b><br /><small id="goal">first to 100</small></div>
+        <div class="score">You <b id="sYou">0</b> · <span id="opShort">CPU</span> <b id="sCpu">0</b><br /><small id="goal">first to 100</small></div>
       </header>
       <div class="row"><span id="cpuCount">Computer · 7 tiles</span><div class="backs" id="cpuBacks"></div></div>
       <div class="table" id="table">
@@ -112,16 +119,37 @@
     <div class="overlay" id="menu">
       <div class="panel wide" role="dialog" aria-labelledby="mTitle">
         <h2 id="mTitle">Dominoes</h2>
+        <div class="label">Play against</div>
+        <div class="seg" id="vsSeg">
+          <button type="button" data-vs="cpu">Computer</button>
+          <button type="button" data-vs="friend">Friend online</button>
+        </div>
         <div class="label">Game</div>
         <div class="seg" id="modeSeg">
           <button type="button" data-mode="classic">Classic</button>
           <button type="button" data-mode="fives">Fives</button>
         </div>
-        <div class="label">Play to</div>
+        <div class="label" id="targetLabel">Play to</div>
         <div class="seg" id="targetSeg"></div>
         <ul class="howto" id="howto"></ul>
         <button class="btn go" id="startBtn" type="button" data-pad-default>Start game</button>
+        <div id="friendBox" class="hidden">
+          <div class="label">Your name</div>
+          <input class="field" id="pName" maxlength="16" autocomplete="nickname" placeholder="Player" />
+          <button class="btn go" id="makeBtn" type="button" style="margin-top:10px">Make a room</button>
+          <div class="label">Or join a friend's room</div>
+          <div class="joinrow"><input class="field" id="pCode" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="CODE" aria-label="Room code" /><button class="btn ghost" id="joinBtn" type="button">Join</button></div>
+          <p class="neterr" id="netErr" role="alert"></p>
+        </div>
         <button class="btn ghost go hidden" id="resumeBtn" type="button" style="margin-top:8px" data-pad-back>Back to game</button>
+      </div>
+    </div>
+    <div class="overlay hidden" id="wait">
+      <div class="panel" role="dialog" aria-labelledby="wTitle">
+        <h2 id="wTitle">Room code</h2>
+        <div class="bigcode" id="wCode">----</div>
+        <p id="wMsg">Connecting…</p>
+        <div class="btns"><button class="btn" id="shareBtn" type="button" data-pad-default>Share link</button><button class="btn ghost" id="cancelBtn" type="button" data-pad-back>Cancel</button></div>
       </div>
     </div>
     <div class="overlay hidden" id="overlay">
@@ -132,9 +160,12 @@
       </div>
     </div>
     <script type="module">
-      import { MODES, newGame, nextRound, act, canAct, sidesFor, previewPoints, endSum, ends, isDouble, same, cpuMove, total } from './rules.js'
+      import { MODES, newGame, nextRound, act, canAct, sidesFor, previewPoints, endSum, ends, isDouble, same, cpuMove } from './rules.js'
+      import { makeRoom, joinRoom, cleanCode, savedName, saveName, shareLink } from '/online/net.js'
 
-      const YOU = 0, CPU = 1
+      let YOU = 0, CPU = 1 // seats; online, YOU is whichever seat the room gave us
+      let net = null // online: { room, view, opName }
+      const OP = () => (net ? net.opName : 'Computer')
       const PREFS = 'dom.prefs.v1'
       const PIPS = { 0: [], 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }
       const SIDE_NAME = { L: 'left', R: 'right', U: 'top', D: 'bottom' }
@@ -156,9 +187,10 @@
       const $ = id => document.getElementById(id)
       const chainEl = $('chain'), handEl = $('hand'), statusEl = $('status'), drawBtn = $('drawBtn'), tableEl = $('table')
 
-      let prefs = { mode: 'fives', target: MODES.fives.def }
+      let prefs = { mode: 'fives', target: MODES.fives.def, vs: 'cpu' }
       try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS)) || {}) } catch {}
       if (!MODES[prefs.mode]) prefs.mode = 'fives'
+      if (prefs.vs !== 'friend') prefs.vs = 'cpu'
       if (!MODES[prefs.mode].targets.includes(prefs.target)) prefs.target = MODES[prefs.mode].def
 
       let s = null, selected = null, busy = false
@@ -175,7 +207,7 @@
         return el
       }
       const say = m => { statusEl.textContent = m }
-      const name = seat => (seat === YOU ? 'You' : 'Computer')
+      const name = seat => (seat === YOU ? 'You' : OP())
 
       // ---------- menu ----------
       function renderMenu() {
@@ -188,29 +220,116 @@
           $('targetSeg').appendChild(b)
         }
         $('howto').innerHTML = HOWTO[prefs.mode].map(x => `<li>${x}</li>`).join('')
+        for (const b of $('vsSeg').children) b.setAttribute('aria-pressed', String(b.dataset.vs === prefs.vs))
+        const friend = prefs.vs === 'friend'
+        $('friendBox').classList.toggle('hidden', !friend); $('startBtn').classList.toggle('hidden', friend)
+        $('targetLabel').textContent = friend ? 'Play to (when you make the room)' : 'Play to'
         $('resumeBtn').classList.toggle('hidden', !s || !!s.gameOver)
       }
+      for (const b of $('vsSeg').children) b.onclick = () => { prefs.vs = b.dataset.vs; renderMenu() }
+      $('pName').value = savedName()
       for (const b of $('modeSeg').children) b.onclick = () => { prefs.mode = b.dataset.mode; prefs.target = MODES[prefs.mode].def; renderMenu() }
       function openMenu() { renderMenu(); $('menu').classList.remove('hidden'); $('startBtn').focus({ preventScroll: true }) }
       $('menuBtn').onclick = openMenu
       $('resumeBtn').onclick = () => $('menu').classList.add('hidden')
       $('startBtn').onclick = () => {
+        leaveOnline()
         try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch {}
         $('menu').classList.add('hidden')
         s = newGame(prefs.mode, prefs.target, YOU)
         startRound()
       }
 
+      // ---------- online with a friend (room code) ----------
+      const fake = n => Array.from({ length: n }, () => [-1, -1])
+      const unhide = d => ({ ...d, hands: d.hands.map(h => (typeof h === 'number' ? fake(h) : h)), bone: typeof d.bone === 'number' ? fake(d.bone) : d.bone })
+      const gameKey = () => `dom-${prefs.mode}-${prefs.target}`
+      function leaveOnline() {
+        if (!net) return
+        net.room.close(); net = null; YOU = 0; CPU = 1
+        const u = new URL(location.href); u.searchParams.delete('room'); history.replaceState(null, '', u)
+        $('wait').classList.add('hidden')
+      }
+      function goOnline(code) {
+        leaveOnline()
+        $('menu').classList.add('hidden'); $('overlay').classList.add('hidden')
+        s = null; selected = null; busy = true
+        const u = new URL(location.href); u.searchParams.set('room', code); history.replaceState(null, '', u)
+        $('wCode').textContent = code; $('wMsg').textContent = 'Connecting…'; $('wait').classList.remove('hidden')
+        net = { code, view: null, opName: 'Friend', room: null }
+        net.room = joinRoom(code, {
+          name: saveName($('pName').value || savedName()),
+          onState: onNetState,
+          onError: msg => { leaveOnline(); prefs.vs = 'friend'; openMenu(); $('netErr').textContent = msg },
+          onStatus: t => { if (t) say(t) },
+        })
+      }
+      function onNetState(v) {
+        if (!net) return
+        const prev = net.view
+        net.view = v; YOU = v.you; CPU = 1 - v.you
+        const op = v.seats[CPU]
+        net.opName = op ? op.name : 'Friend'
+        if (!op) {
+          $('wMsg').textContent = 'Send this code to your friend. They open Dominoes, tap Friend online and type it in, or just open your link.'
+          $('wait').classList.remove('hidden')
+          return
+        }
+        $('wait').classList.add('hidden')
+        const d = v.state.d
+        const changed = !prev || JSON.stringify(prev.state) !== JSON.stringify(v.state)
+        s = unhide(d); busy = false
+        if (changed) selected = null
+        if (prev && changed && d.last && d.last.type === 'play' && d.last.pts && JSON.stringify(prev.state.d.last) !== JSON.stringify(d.last)) popPoints(d.last.seat, d.last.pts, d.last.sum)
+        render()
+        if (s.over || s.gameOver || v.state.over) {
+          const fresh = prev && !prev.state.d.over && !prev.state.over
+          if (fresh) { busy = true; render(); setTimeout(() => { if (net && net.view === v) roundOver() }, 900) } else roundOver()
+          return
+        }
+        $('overlay').classList.add('hidden')
+        const L = d.last
+        let t = ''
+        if (L && L.seat === CPU) t = L.type === 'play' ? `${OP()} played ${L.tile[0]}|${L.tile[1]}${L.pts ? ` and scored ${L.pts}!` : '.'} ` : L.type === 'draw' ? `${OP()} drew a tile. ` : `${OP()} passed. `
+        else if (L && L.seat === YOU && L.type === 'play' && L.pts) t = `You scored ${L.pts}! `
+        if (s.turn === YOU) {
+          const c = canAct(s, YOU)
+          t += c.draw ? 'Your turn. No match, tap Draw.' : c.pass ? 'Your turn. No match, tap Pass.' : 'Your turn.'
+        } else t += `${OP()}'s turn.`
+        if (!op.online) t += ` (${OP()} is not connected right now)`
+        say(t)
+      }
+      $('makeBtn').onclick = async () => {
+        $('netErr').textContent = ''; saveName($('pName').value); $('makeBtn').disabled = true
+        try { try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch {} goOnline(await makeRoom(gameKey())) }
+        catch (e) { $('netErr').textContent = e.message }
+        $('makeBtn').disabled = false
+      }
+      const join = () => {
+        const c = cleanCode($('pCode').value)
+        if (c.length !== 4) { $('netErr').textContent = 'Room codes are 4 letters.'; return }
+        $('netErr').textContent = ''; saveName($('pName').value); goOnline(c)
+      }
+      $('joinBtn').onclick = join
+      $('pCode').addEventListener('keydown', e => { if (e.key === 'Enter') join() })
+      $('shareBtn').onclick = async () => {
+        const { url, text } = shareLink(net.code, 'Dominoes')
+        try { if (navigator.share) { await navigator.share({ title: 'Dominoes', text, url }); return } } catch { return }
+        try { await navigator.clipboard.writeText(url); $('wMsg').textContent = 'Link copied. Paste it to your friend.' } catch { $('wMsg').textContent = url }
+      }
+      $('cancelBtn').onclick = () => { leaveOnline(); openMenu() }
+
       // ---------- turns ----------
       function startRound() {
         selected = null; busy = false
         $('overlay').classList.add('hidden')
         render()
-        if (s.turn === CPU) { say('Computer starts.'); cpuTurn() }
+        if (s.turn === CPU) { say(`${OP()} starts.`); if (!net) cpuTurn() }
         else say('You start. Play any tile.')
       }
 
       function apply(seat, a) {
+        if (net) { if (seat === YOU && act(s, seat, a)) { net.room.move(a); busy = true; selected = null; render(); say('…') } return false }
         const n = act(s, seat, a)
         if (!n) return false
         s = n
@@ -265,7 +384,7 @@
       }
 
       function chooseTile(t) {
-        if (s.turn !== YOU || busy || s.over || s.gameOver) return
+        if (s.turn !== YOU || busy || s.over || s.gameOver || (net && net.view.state.over)) return
         const ch = choicesFor(t)
         if (!ch.length) return
         if (ch.length === 1) return playYou(t, ch[0].side)
@@ -285,11 +404,11 @@
         if (s.turn !== YOU || busy) return
         const c = canAct(s, YOU)
         if (c.draw) {
-          apply(YOU, { type: 'draw' })
+          if (!apply(YOU, { type: 'draw' })) return
           const t = s.last.tile
           say(sidesFor(s, t).length ? `You drew ${t[0]}|${t[1]}. You can play it.` : `You drew ${t[0]}|${t[1]}. Still no match.`)
           render()
-        } else if (c.pass) { apply(YOU, { type: 'pass' }); say('You pass.'); after() }
+        } else if (c.pass) { if (apply(YOU, { type: 'pass' })) { say('You pass.'); after() } }
       }
 
       function popPoints(seat, pts, sum) {
@@ -305,17 +424,28 @@
         const o = s.over, g = s.gameOver
         let title, msg = ''
         if (o) {
-          const what = o.how === 'domino' ? (o.winner === YOU ? 'You played your last tile.' : 'The computer played its last tile.') : `Nobody can move. Dots left: you ${o.left[0]}, computer ${o.left[1]}.`
+          const what = o.how === 'domino' ? (o.winner === YOU ? 'You played your last tile.' : `${OP()} played their last tile.`) : `Nobody can move. Dots left: you ${o.left[YOU]}, ${OP()} ${o.left[CPU]}.`
           const extra = s.mode === 'fives' && o.winner !== null ? ' (rounded to the nearest 5)' : ''
-          msg = `${what} ${o.winner !== null ? `${o.winner === YOU ? 'You get' : 'Computer gets'} ${o.pts} points${extra}.` : 'No points this time.'} `
+          msg = `${what} ${o.winner !== null ? `${o.winner === YOU ? 'You get' : `${OP()} gets`} ${o.pts} points${extra}.` : 'No points this time.'} `
         }
-        if (g) title = g.winner === YOU ? 'You win the game!' : g.winner === CPU ? 'Computer wins the game' : 'Tie game'
-        else title = o.winner === null ? 'Tie round' : o.winner === YOU ? 'You win the round' : 'Computer wins the round'
-        if (g && !o) msg = `${g.winner === YOU ? 'You' : 'The computer'} reached ${s.target}. `
+        if (g) title = g.winner === YOU ? 'You win the game!' : g.winner === CPU ? `${OP()} wins the game` : 'Tie game'
+        else if (o) title = o.winner === null ? 'Tie round' : o.winner === YOU ? 'You win the round' : `${OP()} wins the round`
+        else title = 'Game over'
+        if (g && !o) msg = `${g.winner === YOU ? 'You' : OP()} reached ${s.target}. `
         $('oTitle').textContent = title
-        $('oMsg').textContent = `${msg}Score: you ${s.scores[0]}, computer ${s.scores[1]}.`
+        $('oMsg').textContent = `${msg}Score: you ${s.scores[YOU]}, ${OP()} ${s.scores[CPU]}.`
         $('oBtn').textContent = g ? 'New game' : 'Next round'
+        $('oBtn').disabled = false
         $('oBtn').onclick = () => { s = nextRound(s); startRound() }
+        if (net) {
+          const v = net.view, asked = v.rematch[YOU], they = v.rematch[CPU]
+          if (v.state.over && v.state.over.resigned !== undefined) $('oTitle').textContent = v.state.over.resigned === YOU ? 'You left the game' : `${OP()} left the game`
+          if (v.state.over) {
+            $('oBtn').textContent = asked ? 'Asked' : 'Rematch'; $('oBtn').disabled = asked
+            $('oMsg').textContent += ' ' + (asked ? `Waiting for ${OP()} to say yes…` : they ? `${OP()} wants a rematch.` : 'Play again? The other player starts.')
+            $('oBtn').onclick = () => net.room.rematch()
+          } else $('oBtn').onclick = () => { net.room.move({ type: 'next' }); $('oBtn').disabled = true }
+        }
         $('overlay').classList.remove('hidden')
         $('oBtn').focus({ preventScroll: true })
       }
@@ -419,9 +549,10 @@
 
       function render() {
         if (!s) return
-        $('sYou').textContent = s.scores[0]; $('sCpu').textContent = s.scores[1]
+        $('sYou').textContent = s.scores[YOU]; $('sCpu').textContent = s.scores[CPU]
+        $('opShort').textContent = net ? net.opName : 'CPU'
         $('goal').textContent = `${MODES[s.mode].name} · first to ${s.target}`
-        $('cpuCount').textContent = `Computer · ${s.hands[CPU].length} tile${s.hands[CPU].length === 1 ? '' : 's'}`
+        $('cpuCount').textContent = `${OP()} · ${s.hands[CPU].length} tile${s.hands[CPU].length === 1 ? '' : 's'}`
         $('cpuBacks').innerHTML = '<i></i>'.repeat(s.hands[CPU].length)
         $('boneyard').textContent = `Boneyard: ${s.bone.length}`
         renderChain()
@@ -451,7 +582,7 @@
 
       // Keyboard: arrows move across your tiles, Enter/Space plays, D draws, L/R/U/B pick an end.
       addEventListener('keydown', e => {
-        if (!s || !$('menu').classList.contains('hidden')) return
+        if (!s || !$('menu').classList.contains('hidden') || !$('wait').classList.contains('hidden')) return
         const k = e.key.toLowerCase()
         if (k === 'd') return drawOrPass()
         if (selected) {
@@ -469,7 +600,9 @@
       addEventListener('resize', () => { if (s) renderChain() })
       drawBtn.addEventListener('click', drawOrPass)
       window.__dom = { get s() { return s }, set s(v) { s = v; render() } }
-      openMenu()
+      const roomInUrl = cleanCode(new URLSearchParams(location.search).get('room'))
+      if (roomInUrl.length === 4) goOnline(roomInUrl)
+      else openMenu()
     </script>
     <script src="/feedback.js" defer></script>
     <script src="/gamepad.js" data-ui="always" data-board="#hand" defer></script>
