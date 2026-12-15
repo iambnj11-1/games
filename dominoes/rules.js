@@ -208,3 +208,30 @@ export function cpuMove(s, seat) {
   }
   return best
 }
+
+// ---------- online room adapter ----------
+// The room server (worker/table.js) wants init/find/apply/hide and a top-level
+// { turn, over } where over means the whole game is finished. Rounds live inside `d`.
+// Moves: { type: 'play', tile, side } | { type: 'draw' } | { type: 'pass' } | { type: 'next' }
+// ('next' deals the next round once a round is over; either player can send it).
+const wrapTable = d => ({ d, turn: d.turn, over: d.gameOver ? (d.gameOver.winner === null ? { draw: true } : { winner: d.gameOver.winner }) : null })
+export function tableGame(mode, target) {
+  return {
+    name: `Dominoes ${MODES[mode].name}`,
+    init: starter => wrapTable(newGame(mode, target, starter)),
+    legal: () => [],
+    find(s, seat, m) {
+      if (!m || typeof m !== 'object') return null
+      if (m.type === 'next') return s.d.over && !s.d.gameOver ? { type: 'next' } : null
+      let a
+      if (m.type === 'play') {
+        if (!Array.isArray(m.tile) || !['L', 'R', 'U', 'D'].includes(m.side)) return null
+        a = { type: 'play', tile: [m.tile[0] | 0, m.tile[1] | 0], side: m.side }
+      } else if (m.type === 'draw' || m.type === 'pass') a = { type: m.type }
+      else return null
+      return act(s.d, seat, a) ? a : null
+    },
+    apply: (s, m, seat) => wrapTable(m.type === 'next' ? nextRound(s.d) : act(s.d, seat, m)),
+    hide: (s, seat) => ({ ...s, d: hide(s.d, seat) }),
+  }
+}
