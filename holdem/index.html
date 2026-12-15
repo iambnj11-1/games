@@ -43,6 +43,15 @@
       .stage { display: flex; flex-direction: column; justify-content: space-between; align-items: stretch; max-width: 560px; gap: 8px; }
       .felt { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; background: radial-gradient(120% 90% at 50% 45%, #1c4a33 0%, #123222 60%, #0d2418 100%); border: 2px solid #3a2a17; border-radius: 22px; padding: 10px 8px; box-shadow: inset 0 0 30px rgba(0,0,0,.45); }
       .opps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+      .opps.duo { grid-template-columns: minmax(0, 200px); justify-content: center; }
+      .field { width: 100%; background: #0f1116; border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 11px 12px; font: 600 1rem/1 system-ui, sans-serif; margin: 0 0 10px; }
+      .field:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+      .joinrow { display: flex; gap: 8px; margin-top: 10px; } .joinrow .field { margin: 0; text-transform: uppercase; letter-spacing: .2em; flex: 1 1 auto; min-width: 0; }
+      .btn.wide { width: 100%; }
+      .overlay .panel { max-height: calc(100% - 12px); overflow-y: auto; }
+      .neterr { color: #ff8a80 !important; margin: 8px 0 !important; min-height: 1em; font-size: .85rem !important; }
+      .bigcode { font: 700 2.6rem/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .25em; color: var(--gold); margin: 6px 0 10px; padding-left: .25em; }
+      .prow { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
       .seat { position: relative; background: rgba(11,12,16,.55); border: 1px solid rgba(255,255,255,.08); border-radius: 12px; padding: 6px 6px 5px; text-align: center; transition: border-color .2s, opacity .2s; }
       .seat.turn { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 14px rgba(226,181,74,.35); }
       .seat.out { opacity: .35; }
@@ -112,7 +121,26 @@
         </div>
       </div>
       <div class="overlay" id="overlay">
-        <div class="panel"><h2 id="oTitle">Texas Hold'em</h2><p id="oMsg">You and three computer players start with 1,000 play chips each. Best five-card hand wins the pot. Blinds go up every 8 hands. Play chips only, no real money.</p><button class="btn" id="go">Deal me in</button></div>
+        <div class="panel"><h2 id="oTitle">Texas Hold'em</h2><p id="oMsg">You and three computer players start with 1,000 play chips each. Best five-card hand wins the pot. Blinds go up every 8 hands. Play chips only, no real money.</p><div class="prow"><button class="btn" id="go">Deal me in</button><button class="ghost" id="friendBtn" type="button">Play a friend</button></div></div>
+      </div>
+      <div class="overlay hidden" id="netPanel">
+        <div class="panel" role="dialog" aria-labelledby="nTitle">
+          <h2 id="nTitle">Play a friend</h2>
+          <p>Heads-up: just you and your friend, 1,000 play chips each.</p>
+          <input class="field" id="pName" maxlength="16" autocomplete="nickname" placeholder="Your name" aria-label="Your name" />
+          <button class="btn wide" id="makeBtn" type="button" data-pad-default>Make a room</button>
+          <div class="joinrow"><input class="field" id="pCode" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="CODE" aria-label="Room code" /><button class="ghost" id="joinBtn" type="button">Join</button></div>
+          <p class="neterr" id="netErr" role="alert"></p>
+          <button class="ghost" id="netClose" type="button" data-pad-back>Back</button>
+        </div>
+      </div>
+      <div class="overlay hidden" id="wait">
+        <div class="panel" role="dialog" aria-labelledby="wTitle">
+          <h2 id="wTitle">Room code</h2>
+          <div class="bigcode" id="wCode">----</div>
+          <p id="wMsg">Connecting…</p>
+          <div class="prow"><button class="btn" id="shareBtn" type="button" data-pad-default>Share link</button><button class="ghost" id="cancelBtn" type="button" data-pad-back>Cancel</button></div>
+        </div>
       </div>
     </div>
     <p class="status" id="status">Keys: F fold, C call, R raise, Enter next</p>
@@ -358,9 +386,10 @@
         }
         function render(done) {
           const opps = $('opps')
-          if (opps.children.length !== 3) { opps.innerHTML = ''; for (let i = 0; i < 3; i++) opps.append(document.createElement('div')) }
+          const nOpp = P.length ? P.length - 1 : 3
+          if (opps.children.length !== nOpp) { opps.innerHTML = ''; for (let i = 0; i < nOpp; i++) opps.append(document.createElement('div')) }
           if (!P.length) return
-          for (let i = 1; i < 4; i++) seatEl(opps.children[i - 1], P[i], i, done || phase === 'done')
+          for (let i = 1; i < P.length; i++) seatEl(opps.children[i - 1], P[i], i, done || phase === 'done')
           seatEl($('me'), P[0], 0, done || phase === 'done')
           $('pot').textContent = phase === 'done' ? 0 : pot()
           const bd = $('board'); bd.innerHTML = ''
@@ -397,11 +426,12 @@
         $('fold').addEventListener('click', () => act({ type: 'fold' }))
         $('call').addEventListener('click', () => act({ type: 'call' }))
         $('raise').addEventListener('click', () => {
+          if (phase === 'done' && window.__heNet) { window.__heNet.next(); return }
           if (phase === 'done') { delete $('amt').dataset.touched; showHi = new Set(); const tk = token; phase = 'bet'; playHand(tk); return }
           delete $('amt').dataset.touched; act({ type: 'raise', to: +$('amt').value })
         })
-        $('go').addEventListener('click', newGame)
-        $('newBtn').addEventListener('click', () => { if (phase === 'menu' || phase === 'over' || confirmNew()) newGame() })
+        $('go').addEventListener('click', () => (window.__heNet ? window.__heNet.rematch() : newGame()))
+        $('newBtn').addEventListener('click', () => { if (window.__heNet) return window.__heNet.leave(); if (phase === 'menu' || phase === 'over' || confirmNew()) newGame() })
         function confirmNew() { const b = $('newBtn'); if (b.dataset.sure) { delete b.dataset.sure; b.textContent = 'New'; return true } b.dataset.sure = '1'; b.textContent = 'Sure?'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'New' }, 2500); return false }
         document.addEventListener('keydown', e => {
           if (e.target.tagName === 'INPUT' && e.key.startsWith('Arrow')) return
@@ -411,10 +441,22 @@
           else if (waiting && k === 'c') act({ type: 'call' })
           else if (waiting && k === 'r' && !$('raise').disabled) $('raise').click()
         })
+        // Online play (online.js) draws the server's table with this same code.
+        window.__heShow = st => {
+          token++
+          P = st.P; board = st.board; dealer = st.dealer; hand = st.hand; curBet = st.curBet; minRaise = st.minRaise
+          phase = st.phase; turn = st.turn; showHi = st.hi
+          waiting = st.myTurn ? a => window.__heNet.send(a) : null
+          $('handNo').textContent = hand; $('blinds').textContent = st.blinds
+          render(phase === 'done'); say(st.msg)
+          if (phase === 'done' && st.nextLabel) { $('raise').textContent = st.nextLabel; $('raise').disabled = st.nextDisabled }
+        }
+        window.__heReset = () => { token++; P = []; board = []; phase = 'menu'; waiting = null; turn = -1; $('opps').innerHTML = ''; render(); say(''); $('oTitle').textContent = "Texas Hold'em"; $('go').textContent = 'Deal me in'; $('overlay').classList.remove('hidden') }
         window.__he = { get P() { return P }, get board() { return board }, get phase() { return phase }, get waiting() { return !!waiting }, act, evalHand, equity, get curBet() { return curBet }, get hand() { return hand }, pot }
         render()
       })()
     </script>
+    <script type="module" src="./online.js"></script>
     <script src="/feedback.js" defer></script>
     <script src="/gamepad.js" data-ui="always" data-board="#btns" defer></script>
   </body>
