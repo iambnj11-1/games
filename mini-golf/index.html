@@ -45,13 +45,24 @@
       .card span { min-width: 22px; padding: 3px 4px; text-align: center; border: 1px solid var(--line); border-radius: 5px; }
       .card span.now { border-color: var(--gold); color: var(--gold); }
       .card span.under { color: var(--good); } .card span.over { color: var(--bad); }
+      .hbtns { display: flex; gap: 6px; }
+      .field { width: 100%; background: #0f1116; border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 11px 12px; font: 600 1rem/1 system-ui, sans-serif; margin: 0 0 10px; }
+      .field:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+      .joinrow { display: flex; gap: 8px; margin-top: 10px; } .joinrow .field { margin: 0; text-transform: uppercase; letter-spacing: .2em; flex: 1 1 auto; min-width: 0; }
+      .btn.wide { width: 100%; }
+      .overlay .panel { max-height: calc(100% - 12px); overflow-y: auto; }
+      .neterr { color: #ff8a80 !important; margin: 8px 0 !important; min-height: 1em; font-size: .85rem !important; }
+      .bigcode { font: 700 2.6rem/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .25em; color: var(--gold); margin: 6px 0 10px; padding-left: .25em; }
+      .prow { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+      .card .who { min-width: auto; padding: 0 6px; background: none; border: 0; color: var(--muted); }
+      .card .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
     </style>
   </head>
   <body>
     <header>
       <a class="back" href="/">&larr; Games</a>
       <h1>Mini Golf</h1>
-      <button class="ghost" id="newBtn">Restart</button>
+      <div class="hbtns"><button class="ghost" id="friendBtn" type="button">Play a friend</button><button class="ghost" id="newBtn">Restart</button></div>
     </header>
     <div class="bar">
       <div class="stats"><span>Hole <b id="hole">1</b>/9</span><span>Par <b id="par">2</b></span><span>Strokes <b id="strokes">0</b></span></div>
@@ -62,6 +73,25 @@
       <canvas id="cv" aria-label="Golf course"></canvas>
       <div class="overlay hidden" id="overlay">
         <div class="panel"><h2 id="oTitle"></h2><p id="oMsg"></p><button class="btn" id="go">Next hole</button></div>
+      </div>
+      <div class="overlay hidden" id="netPanel">
+        <div class="panel" role="dialog" aria-labelledby="nTitle">
+          <h2 id="nTitle">Play a friend</h2>
+          <p>Same 9 holes, both balls on the course. Take turns to putt. Lowest total wins.</p>
+          <input class="field" id="pName" maxlength="16" autocomplete="nickname" placeholder="Your name" aria-label="Your name" />
+          <button class="btn wide" id="makeBtn" type="button" data-pad-default>Make a room</button>
+          <div class="joinrow"><input class="field" id="pCode" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="CODE" aria-label="Room code" /><button class="ghost" id="joinBtn" type="button">Join</button></div>
+          <p class="neterr" id="netErr" role="alert"></p>
+          <button class="ghost" id="netClose" type="button" data-pad-back>Back</button>
+        </div>
+      </div>
+      <div class="overlay hidden" id="wait">
+        <div class="panel" role="dialog" aria-labelledby="wTitle">
+          <h2 id="wTitle">Room code</h2>
+          <div class="bigcode" id="wCode">----</div>
+          <p id="wMsg">Connecting…</p>
+          <div class="prow"><button class="btn" id="shareBtn" type="button" data-pad-default>Share link</button><button class="ghost" id="cancelBtn" type="button" data-pad-back>Cancel</button></div>
+        </div>
       </div>
     </div>
     <p class="status" id="status">Drag back from anywhere and let go to putt. Longer drag = harder hit.</p>
@@ -84,6 +114,9 @@
         ]
         const cv = $('cv'), c = cv.getContext('2d')
         let scale = 1, dpr = 1, hi, ball, strokes, scores, aim, rolling, last, sunk, lastSafe, splash = 0, segs
+        let acc = 0, onEnd = null, otherBall = null, ballColor = '#fff' // online play (online.js) uses these
+        const net = () => window.__mgNet
+        function endShot(r) { const cb = onEnd; onEnd = null; if (cb) cb({ x: ball.x, y: ball.y, sunk: false, water: false, ...r }) }
         let best = Number(localStorage.getItem('mg.best.v1') || 0)
 
         function load(i) {
@@ -95,6 +128,7 @@
         }
         function restart() { scores = []; load(0) }
         function hud() {
+          if (net()) return net().hud()
           $('hole').textContent = hi + 1; $('par').textContent = HOLES[hi].par; $('strokes').textContent = strokes
           const diff = scores.reduce((a, s, i) => a + s - HOLES[i].par, 0)
           $('total').textContent = diff === 0 ? 'E' : (diff > 0 ? '+' : '') + diff
@@ -123,13 +157,15 @@
           if (dc < CUP && sp < 330) return holeOut()
           if (dc < CUP * 2.2 && sp < 120) { ball.vx += (h.cup[0] - ball.x) * 2 * dt; ball.vy += (h.cup[1] - ball.y) * 2 * dt } // lip pulls in slow balls
           if ((h.water || []).some(r => inRect(ball, r))) {
+            if (net()) { splash = 700; ball.x = lastSafe.x; ball.y = lastSafe.y; ball.vx = ball.vy = 0; rolling = false; return endShot({ water: true }) }
             strokes++; splash = 700; ball.x = lastSafe.x; ball.y = lastSafe.y; ball.vx = ball.vy = 0; rolling = false
             $('status').textContent = 'Splash! +1 stroke. Back to where you hit from.'; hud(); return
           }
-          if (sp < 6) { ball.vx = ball.vy = 0; rolling = false; $('status').textContent = 'Drag back and let go to putt.' }
+          if (sp < 6) { ball.vx = ball.vy = 0; rolling = false; if (net()) return endShot({}); $('status').textContent = 'Drag back and let go to putt.' }
         }
         function holeOut() {
           sunk = true; rolling = false; ball.x = HOLES[hi].cup[0]; ball.y = HOLES[hi].cup[1]
+          if (net()) return endShot({ sunk: true })
           scores[hi] = strokes; hud()
           const d = strokes - HOLES[hi].par
           const name = strokes === 1 ? 'Hole in one!' : d <= -2 ? 'Eagle!' : d === -1 ? 'Birdie!' : d === 0 ? 'Par' : d === 1 ? 'Bogey' : '+' + d
@@ -169,7 +205,8 @@
               c.fillStyle = p.f > .8 ? '#e2574a' : '#e2b54a'; rr(ball.x - 22, ball.y + 12, 44 * p.f, 6, 3)
             }
           }
-          if (!sunk) { c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.arc(ball.x + 1.5, ball.y + 2, R, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(ball.x, ball.y, R, 0, 7); c.fill() }
+          if (otherBall && !otherBall.sunk) { c.globalAlpha = .75; c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.arc(otherBall.x + 1.5, otherBall.y + 2, R, 0, 7); c.fill(); c.fillStyle = otherBall.color; c.beginPath(); c.arc(otherBall.x, otherBall.y, R, 0, 7); c.fill(); c.globalAlpha = 1 }
+          if (!sunk) { c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.arc(ball.x + 1.5, ball.y + 2, R, 0, 7); c.fill(); c.fillStyle = ballColor; c.beginPath(); c.arc(ball.x, ball.y, R, 0, 7); c.fill() }
           if (splash > 0) { c.fillStyle = `rgba(63,127,224,${splash / 1400})`; c.fillRect(0, 0, CW, CH) }
         }
         function rr(x, y, w, hh, r) { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, hh, r) : c.rect(x, y, w, hh); c.fill() }
@@ -178,15 +215,18 @@
           return { dx: mag ? dx / mag : 0, dy: mag ? dy / mag : 0, mag, f: Math.min(1, mag / 140) }
         }
         function toLocal(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale } }
-        cv.addEventListener('pointerdown', e => { if (rolling || sunk) return; cv.setPointerCapture(e.pointerId); const p = toLocal(e); aim = { sx: p.x, sy: p.y, x: p.x, y: p.y } })
+        cv.addEventListener('pointerdown', e => { if (rolling || sunk || (net() && !net().canShoot())) return; cv.setPointerCapture(e.pointerId); const p = toLocal(e); aim = { sx: p.x, sy: p.y, x: p.x, y: p.y } })
         cv.addEventListener('pointermove', e => { if (!aim) return; const p = toLocal(e); aim.x = p.x; aim.y = p.y })
         const release = () => {
           if (!aim) return
           const p = power(); aim = null
           if (p.mag < 6 || rolling || sunk) return
+          if (net() && !net().canShoot()) return
           lastSafe = { x: ball.x, y: ball.y }
           const v = 40 + p.f * 520
-          ball.vx = p.dx * v; ball.vy = p.dy * v; rolling = true; strokes++; hud()
+          ball.vx = p.dx * v; ball.vy = p.dy * v; rolling = true
+          if (net()) { acc = 0; const vx = ball.vx, vy = ball.vy; onEnd = r => net().shotDone({ vx, vy, ...r }); net().shooting(); return }
+          strokes++; hud()
           if (strokes >= 10 && !sunk) { /* cap long holes */ }
         }
         cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', () => aim = null)
@@ -195,13 +235,13 @@
         document.addEventListener('keydown', e => {
           if (e.metaKey || e.ctrlKey || e.altKey) return
           if (e.key === 'ArrowLeft') { kAng -= .08; e.preventDefault() } else if (e.key === 'ArrowRight') { kAng += .08; e.preventDefault() }
-          else if (e.key === ' ' && !rolling && !sunk) { kHold = true; e.preventDefault() }
+          else if (e.key === ' ' && !rolling && !sunk && !(net() && !net().canShoot())) { kHold = true; e.preventDefault() }
           else if (e.key === 'Enter' && !$('overlay').classList.contains('hidden') && document.activeElement !== $('go')) $('go').click()
           if (!rolling && !sunk && (e.key.startsWith('Arrow') || e.key === ' ')) aim = { sx: ball.x, sy: ball.y, x: ball.x - Math.cos(kAng) * Math.max(10, kPow * 140), y: ball.y - Math.sin(kAng) * Math.max(10, kPow * 140) }
         })
         document.addEventListener('keyup', e => { if (e.key === ' ' && kHold) { kHold = false; release(); kPow = 0 } })
-        $('go').addEventListener('click', () => { if (hi === HOLES.length - 1 && sunk) restart(); else load(hi + 1) })
-        $('newBtn').addEventListener('click', restart)
+        $('go').addEventListener('click', () => { if (net()) return net().go(); if (hi === HOLES.length - 1 && sunk) restart(); else load(hi + 1) })
+        $('newBtn').addEventListener('click', () => (net() ? net().leave() : restart()))
         function size() {
           const st = $('stage').getBoundingClientRect()
           scale = Math.max(.5, Math.min((st.width - 4) / CW, (st.height - 4) / CH, 1.6)); dpr = devicePixelRatio || 1
@@ -210,15 +250,25 @@
         function loop(t) {
           const dt = Math.min(.04, (t - last) / 1000); last = t
           if (kHold) { kPow = Math.min(1, kPow + dt * .8); aim = { sx: ball.x, sy: ball.y, x: ball.x - Math.cos(kAng) * kPow * 140, y: ball.y - Math.sin(kAng) * kPow * 140 } }
-          if (rolling) for (let k = 0; k < 4 && rolling; k++) step(dt / 4)
+          // fixed 1/240 s physics steps, so the same putt rolls the same way on every screen
+          if (rolling) { acc += dt; let n = 0; while (acc >= 1 / 240 && rolling && n++ < 40) { step(1 / 240); acc -= 1 / 240 } } else acc = 0
           if (splash > 0) splash -= dt * 1000
           draw(t); requestAnimationFrame(loop)
         }
         addEventListener('resize', size); size(); restart()
         requestAnimationFrame(t => { last = t; loop(t) })
+        window.__mgApi = {
+          load: i => { load(i); otherBall = null },
+          hole: () => hi,
+          place(active, other, color) { ball = { x: active.x, y: active.y, vx: 0, vy: 0 }; lastSafe = { x: ball.x, y: ball.y }; rolling = false; onEnd = null; aim = null; sunk = !!active.sunk; ballColor = color; otherBall = other },
+          roll(from, vx, vy, color, cb) { ball = { x: from.x, y: from.y, vx, vy }; lastSafe = { ...from }; sunk = false; rolling = true; acc = 0; ballColor = color; onEnd = cb },
+          rolling: () => rolling,
+          restart,
+        }
         window.__mg = { ball: () => ball, hole: () => hi, rolling: () => rolling, sunk: () => sunk, shoot: (dx, dy) => { aim = { sx: ball.x, sy: ball.y, x: ball.x - dx, y: ball.y - dy }; release() } }
       })()
     </script>
+    <script type="module" src="./online.js"></script>
     <script src="/feedback.js" defer></script>
     <script src="/gamepad.js" data-ui="overlay" data-keys="left:ArrowLeft,right:ArrowRight,a:Space" defer></script>
   </body>
