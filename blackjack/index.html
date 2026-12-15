@@ -64,6 +64,17 @@
       .act:disabled { opacity: .35; cursor: default; }
       .act:focus-visible, .chip:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
       .note { font-size: .72rem; color: var(--muted); text-align: center; margin: 4px 0 0; }
+      .friend { --cw: calc(var(--cwf, 44px)); --ch: calc(var(--cwf, 44px) * 1.4); min-height: 0; opacity: .95; }
+      .friend.turn .lbl, .hand.turn .lbl { color: var(--gold); }
+      .fbet { font-weight: 600; color: #cfe6d6; text-transform: none; letter-spacing: 0; }
+      .field { width: 100%; background: #0f1116; border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 11px 12px; font: 600 1rem/1 system-ui, sans-serif; margin: 0 0 10px; }
+      .field:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+      .joinrow { display: flex; gap: 8px; margin-top: 10px; } .joinrow .field { margin: 0; text-transform: uppercase; letter-spacing: .2em; flex: 1 1 auto; min-width: 0; }
+      .btn.wide { width: 100%; }
+      .overlay .panel { max-height: calc(100% - 12px); overflow-y: auto; padding: 16px 18px; }
+      @media (max-width: 420px) { #peakWrap { display: none; } }
+      .neterr { color: #ff8a80 !important; margin: 8px 0 !important; min-height: 1em; font-size: .85rem !important; }
+      .bigcode { font: 700 2.6rem/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .25em; color: var(--gold); margin: 6px 0 10px; padding-left: .25em; }
       @keyframes deal { from { transform: translateY(-30px); opacity: 0; } }
       @media (prefers-reduced-motion: reduce) { .card { animation: none; } }
     </style>
@@ -76,12 +87,32 @@
     </header>
     <div class="bar">
       <div class="stats"><span>Chips <b id="bank">1000</b></span><span>Bet <b id="bet">0</b></span></div>
-      <div class="stats"><span>Most chips <b id="peak">1000</b></span></div>
+      <div class="stats"><span id="peakWrap">Most chips <b id="peak">1000</b></span><button class="ghost" id="onlineBtn" type="button">Play a friend</button></div>
     </div>
     <div class="stage" id="stage">
       <div class="hand"><div class="lbl">Dealer <b id="dv">0</b></div><div class="cards" id="dealer"></div></div>
+      <div class="hand friend hidden" id="friendWrap"><div class="lbl"><span id="fName">Friend</span> <b id="fv">0</b> <span class="fbet" id="fBet"></span></div><div class="cards" id="friend"></div></div>
       <div class="msg" id="msg" aria-live="polite">Place your bet</div>
-      <div class="hand"><div class="lbl">You <b id="pv">0</b></div><div class="cards" id="player"></div></div>
+      <div class="hand"><div class="lbl"><span id="youLbl">You</span> <b id="pv">0</b></div><div class="cards" id="player"></div></div>
+      <div class="overlay hidden" id="netPanel">
+        <div class="panel" role="dialog" aria-labelledby="nTitle">
+          <h2 id="nTitle">Play a friend</h2>
+          <p>You both play the dealer at one table, each with your own chips.</p>
+          <input class="field" id="pName" maxlength="16" autocomplete="nickname" placeholder="Your name" aria-label="Your name" />
+          <button class="btn wide" id="makeBtn" type="button" data-pad-default>Make a room</button>
+          <div class="joinrow"><input class="field" id="pCode" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="CODE" aria-label="Room code" /><button class="ghost" id="joinBtn" type="button">Join</button></div>
+          <p class="neterr" id="netErr" role="alert"></p>
+          <button class="ghost" id="netClose" type="button" data-pad-back>Back to solo</button>
+        </div>
+      </div>
+      <div class="overlay hidden" id="wait">
+        <div class="panel" role="dialog" aria-labelledby="wTitle">
+          <h2 id="wTitle">Room code</h2>
+          <div class="bigcode" id="wCode">----</div>
+          <p id="wMsg">Connecting…</p>
+          <div class="row"><button class="btn" id="shareBtn" type="button" data-pad-default>Share link</button><button class="ghost" id="cancelBtn" type="button" data-pad-back>Cancel</button></div>
+        </div>
+      </div>
     </div>
     <div class="controls">
       <div class="row" id="betRow">
@@ -197,10 +228,14 @@
           const cw = Math.floor(Math.max(44, Math.min(80, st.width / 6.2, (st.height - 80) / 2 / 1.4 - 16)))
           document.body.style.setProperty('--cw', cw + 'px'); document.body.style.setProperty('--ch', Math.round(cw * 1.4) + 'px')
         }
-        document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => addChip(Number(c.dataset.v))))
-        $('dealBtn').addEventListener('click', deal); $('hitBtn').addEventListener('click', hit); $('standBtn').addEventListener('click', stand)
-        $('dblBtn').addEventListener('click', dbl); $('clearBtn').addEventListener('click', clear); $('refill').addEventListener('click', refill)
+        // While playing online (online.js), these solo handlers stand aside.
+        const solo = f => (...a) => (window.__bjNet ? undefined : f(...a))
+        window.__bjSolo = { ui: () => { size(); ui(); msg(phase === 'done' || phase === 'bet' ? 'Place your bet' : 'Hit or stand?') } }
+        document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', solo(() => addChip(Number(c.dataset.v)))))
+        $('dealBtn').addEventListener('click', solo(deal)); $('hitBtn').addEventListener('click', solo(hit)); $('standBtn').addEventListener('click', solo(stand))
+        $('dblBtn').addEventListener('click', solo(dbl)); $('clearBtn').addEventListener('click', solo(clear)); $('refill').addEventListener('click', solo(refill))
         document.addEventListener('keydown', e => {
+          if (window.__bjNet || e.target.tagName === 'INPUT') return
           if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
           const k = e.key.toLowerCase()
           if (k === 'h') hit(); else if (k === 's') stand(); else if (k === 'd') { phase === 'play' ? dbl() : deal() }
@@ -209,6 +244,7 @@
         newShoe(); addEventListener('resize', size); size(); ui()
       })()
     </script>
+    <script type="module" src="./online.js"></script>
     <script src="/feedback.js" defer></script>
     <script src="/gamepad.js" data-ui="always" defer></script>
   </body>
