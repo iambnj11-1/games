@@ -46,6 +46,25 @@ Controls:
 - Controller: left stick or d-pad steer, **RT gas**, LT brake (both analog), A boost, X or B throw, Start pause. Rumble on bumps, landings and boosts (Chrome/Edge).
 - Steering eases in (no snapping to full lock); the stick has a small dead zone and a soft curve. Numbers at the top of `src/input.js`.
 
+## Downtown Dash (new, release 3)
+A second race at **/paperboy-3d/downtown.html**, linked from the main menu. It runs in the neon Downtown city from Block Rush FPS.
+
+- **The race:** 3 laps through 9 glowing gates at street corners (the next one is a yellow light beam). A yellow arrow over your head points to it, and the minimap shows the route. You race 4 rivals: Rosa, Theo, Jaz and Dex.
+- **Throw left or right:** Q / E on keys, LB / RB on a controller, ◀ PAPER / PAPER ▶ on touch. A green ring shows what a throw would hit on each side. A mailbox fills a third of your boost bar. A rival beside you gets splatted and wobbles. You get 12 papers a lap.
+- **Kick:** F, or X / B on a controller. It hits the closest rider right beside you, who wobbles and slows down. Rivals kick you too. Dex kicks the most. It's cartoon style: a POW! pops up and nobody gets hurt.
+- **Corners:** hold brake while steering to swing round tight turns. If you get stuck on a car for 3 seconds, the game puts you back on the road.
+- Easy / Normal / Hard change rival speed and how often they kick. The save key is `pb3d.downtown.v1`.
+
+| File | What's in it |
+| --- | --- |
+| `downtown.html` | Page, HUD, menus, touch buttons for Downtown Dash |
+| `src/downtown.js` | The Downtown Dash game: tuning numbers at the top, route, gates, mailboxes, throws, kicks, rivals |
+| `src/city/` | The reusable city, copied as-is from Block Rush FPS (`src/maps/`). `loadDowntownCity()` returns `{ group, colliders, layout, lighting }`. If the city changes in Block Rush, copy the 3 files over again. |
+
+Test hook: `window.__dd`. `__dd.start()` starts a race, `__dd.G.autopilot = true` lets a bot ride for you, and `__dd.sim(10)` runs 10 seconds of game time straight away.
+
+Ideas for Downtown next: rivals that throw papers back, a weapon pickup (rolled-up newspaper bat, cartoon bonk), rooftop shortcuts and ramps, traffic, a second route.
+
 ## Ideas for next releases
 1. Drift + mini-turbo (hold a button in turns, release for a boost), the classic kart feel. RB is free for it on a controller.
 2. Items from a "?" newspaper bundle: e.g. paper toss that knocks a rival wobbly, sprinkler trap, dog that chases the leader.
