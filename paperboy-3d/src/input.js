@@ -3,6 +3,7 @@
 //   gas      0..1. Keyboard and touch pedal on their own (1). On a controller RT is the gas.
 //   brake    0..1 (LT on a controller is analog)
 //   boost / throw / pause: true for one frame per press
+//   throwL / throwR / kick: true for one frame per press (used by Downtown Dash)
 //
 // Controller (standard layout, Xbox names): left stick or d-pad steer, RT gas, LT brake,
 // A boost, X or B throw, Start pause. Rumble on hits, landings and boosts where the browser can.
@@ -14,7 +15,7 @@ const STEER_FALL = 10 // and back to center
 export function makeInput(touchRoot) {
   const keys = new Set()
   const held = { left: false, right: false, brake: false }
-  const pressed = { boost: false, throw: false, pause: false }
+  const pressed = { boost: false, throw: false, pause: false, throwL: false, throwR: false, kick: false }
   let padPrev = {}
   let digital = 0 // eased digital steering
 
@@ -27,6 +28,10 @@ export function makeInput(touchRoot) {
     if (['Space', 'ShiftLeft', 'ShiftRight'].includes(e.code)) pressed.boost = true
     if (['KeyF', 'KeyE', 'KeyJ'].includes(e.code)) pressed.throw = true
     if (['Escape', 'KeyP'].includes(e.code)) pressed.pause = true
+    // Downtown Dash: Q throws to the left, E to the right, F kicks
+    if (e.code === 'KeyQ') pressed.throwL = true
+    if (e.code === 'KeyE') pressed.throwR = true
+    if (e.code === 'KeyF') pressed.kick = true
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault()
   })
   addEventListener('keyup', e => keys.delete(e.code))
@@ -58,6 +63,7 @@ export function makeInput(touchRoot) {
     if (held.right) dig += 1
     if (held.brake) brake = 1
     let boost = pressed.boost, thr = pressed.throw, pause = pressed.pause
+    let throwL = pressed.throwL, throwR = pressed.throwR, kick = pressed.kick
     let gas = 1
     // every connected controller, not only slot 0 (shared helper /gamepad.js merges them)
     const pad = window.Pad?.read() || [...(navigator.getGamepads?.() || [])].find(p => p && p.connected)
@@ -78,7 +84,9 @@ export function makeInput(touchRoot) {
       }
       const edge = i => pad.buttons[i]?.pressed && !padPrev[i]
       if (edge(0)) boost = true
-      if (edge(2) || edge(1)) thr = true
+      if (edge(2) || edge(1)) { thr = true; kick = true } // X or B (kick in Downtown Dash)
+      if (edge(4)) throwL = true // LB: throw left (Downtown Dash)
+      if (edge(5)) throwR = true // RB: throw right (Downtown Dash)
       if (edge(9)) pause = true
       padPrev = Object.fromEntries(pad.buttons.map((b, i) => [i, b.pressed]))
     }
@@ -90,9 +98,10 @@ export function makeInput(touchRoot) {
       digital += dig * STEER_RISE * dt
       digital = Math.max(-1, Math.min(1, digital))
     }
-    pressed.boost = pressed.throw = pressed.pause = false
+    pressed.boost = pressed.throw = pressed.pause = pressed.throwL = pressed.throwR = pressed.kick = false
     state.steer = Math.max(-1, Math.min(1, digital + stick))
     state.gas = gas; state.brake = brake; state.boost = boost; state.throw = thr; state.pause = pause
+    state.throwL = throwL; state.throwR = throwR; state.kick = kick
     return state
   }
 
@@ -148,6 +157,9 @@ export function makeSound() {
     bump: () => tone(140, 60, 0.2, 'square', 0.1),
     beep: hi => tone(hi ? 880 : 440, hi ? 880 : 440, hi ? 0.4 : 0.15, 'square', 0.08),
     jump: () => tone(300, 600, 0.2, 'triangle', 0.08),
+    pow: () => { tone(170, 45, 0.24, 'square', 0.13); tone(1100, 300, 0.07, 'sawtooth', 0.05) },
+    whiff: () => tone(500, 200, 0.12, 'triangle', 0.05),
+    checkpoint: () => { tone(784, 784, 0.07, 'triangle', 0.09); tone(1175, 1175, 0.12, 'triangle', 0.09, 0.07) },
     cheer: () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.25, 'triangle', 0.09, i * 0.12)) },
   }
 }
