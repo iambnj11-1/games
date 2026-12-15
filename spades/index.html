@@ -69,17 +69,29 @@
       .info { font: 700 .95rem/1.3 system-ui, sans-serif; color: #fff; text-align: center; min-height: 1.3em; text-shadow: 0 1px 2px #000; }
       .score { width: 100%; max-width: 560px; display: flex; justify-content: space-between; font-size: .85rem; color: var(--muted); margin: 6px 0; gap: 8px; }
       .score b { color: var(--text); }
+      .hbtns { display: flex; gap: 6px; }
+      .field { width: 100%; background: #0f1116; border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 11px 12px; font: 600 1rem/1 system-ui, sans-serif; margin: 0 0 10px; }
+      .field:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+      .joinrow { display: flex; gap: 8px; margin-top: 10px; } .joinrow .field { margin: 0; text-transform: uppercase; letter-spacing: .2em; flex: 1 1 auto; min-width: 0; }
+      .btn.wide { width: 100%; }
+      .overlay .panel { max-height: calc(100% - 12px); overflow-y: auto; }
+      .neterr { color: #ff8a80 !important; margin: 8px 0 !important; min-height: 1em; font-size: .85rem !important; }
+      .panel p.small { font-size: .82rem; margin: 6px 0 10px; }
+      .bigcode { font: 700 2.6rem/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .25em; color: var(--gold); margin: 6px 0 10px; padding-left: .25em; }
+      .prow { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+      .segrow { display: flex; gap: 6px; } .segrow button { flex: 1 1 0; appearance: none; border: 1px solid var(--line); background: #1b1e26; color: var(--text); font: 700 .9rem/1 system-ui, sans-serif; padding: 10px 8px; border-radius: 10px; cursor: pointer; }
+      .segrow button[aria-pressed="true"] { border-color: var(--gold); background: rgba(226,181,74,.16); color: var(--gold); }
     </style>
   </head>
   <body>
     <header>
       <a class="back" href="/">&larr; Games</a>
       <h1>Spades</h1>
-      <button class="ghost" id="newBtn">New game</button>
+      <div class="hbtns"><button class="ghost" id="friendBtn" type="button">Play a friend</button><button class="ghost" id="newBtn">New</button></div>
     </header>
     <div class="score">
-      <span>You + North: <b id="us">0</b> <small id="usBags"></small></span>
-      <span>West + East: <b id="them">0</b> <small id="themBags"></small></span>
+      <span><span id="usName">You + North</span>: <b id="us">0</b> <small id="usBags"></small></span>
+      <span><span id="themName">West + East</span>: <b id="them">0</b> <small id="themBags"></small></span>
     </div>
     <div class="stage" id="stage">
       <div class="seat" id="s2"></div>
@@ -95,13 +107,34 @@
       <div class="overlay hidden" id="overlay">
         <div class="panel"><h2 id="oTitle"></h2><p id="oMsg"></p><button class="btn" id="again">OK</button></div>
       </div>
+      <div class="overlay hidden" id="netPanel">
+        <div class="panel" role="dialog" aria-labelledby="nTitle">
+          <h2 id="nTitle">Play a friend</h2>
+          <p>Two of you plus two computer players.</p>
+          <div class="segrow" id="modeSeg"><button type="button" data-m="team" aria-pressed="true">Partners</button><button type="button" data-m="vs" aria-pressed="false">Against</button></div>
+          <p class="small" id="modeHelp">You and your friend sit across from each other as a team.</p>
+          <input class="field" id="pName" maxlength="16" autocomplete="nickname" placeholder="Your name" aria-label="Your name" />
+          <button class="btn wide" id="makeBtn" type="button" data-pad-default>Make a room</button>
+          <div class="joinrow"><input class="field" id="pCode" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="CODE" aria-label="Room code" /><button class="ghost" id="joinBtn" type="button">Join</button></div>
+          <p class="neterr" id="netErr" role="alert"></p>
+          <button class="ghost" id="netClose" type="button" data-pad-back>Back</button>
+        </div>
+      </div>
+      <div class="overlay hidden" id="wait">
+        <div class="panel" role="dialog" aria-labelledby="wTitle">
+          <h2 id="wTitle">Room code</h2>
+          <div class="bigcode" id="wCode">----</div>
+          <p id="wMsg">Connecting…</p>
+          <div class="prow"><button class="btn" id="shareBtn" type="button" data-pad-default>Share link</button><button class="ghost" id="cancelBtn" type="button" data-pad-back>Cancel</button></div>
+        </div>
+      </div>
     </div>
     <p class="status">You and North are partners. Spades always win. First team to 300.</p>
     <script>
       (() => {
         const $ = id => document.getElementById(id)
         const SUITS = ['♠', '♥', '♦', '♣'], RANKS = { 2: '2', 3: '3', 4: '4', 5: '5', 6: '6', 7: '7', 8: '8', 9: '9', 10: '10', 11: 'J', 12: 'Q', 13: 'K', 14: 'A' }
-        const NAMES = ['You', 'West', 'North', 'East'], TARGET = 300
+        let NAMES = ['You', 'West', 'North', 'East'], TARGET = 300
         // Card: { s: 0 spades | 1 hearts | 2 diamonds | 3 clubs, r: 2-14 }
         let hands, bids, tricks, trick, leader, turn, broken, phase, score, bags, dealer = 3, busy
         const key = c => c.s * 20 + c.r
@@ -175,17 +208,17 @@
               if (phase === 'bid') {
                 if (bids.every(b => b !== null)) { phase = 'play'; turn = (dealer + 1) % 4; leader = turn; continue }
                 if (turn === 0) break
-                await wait(450); bids[turn] = cpuBid(hands[turn]); turn = (turn + 1) % 4; continue
+                await wait(450); if (window.__spNet) return; bids[turn] = cpuBid(hands[turn]); turn = (turn + 1) % 4; continue
               }
               if (phase === 'play') {
                 if (trick.length === 4) {
-                  const w = winning(trick); render(w.p); await wait(900)
+                  const w = winning(trick); render(w.p); await wait(900); if (window.__spNet) return
                   tricks[w.p]++; trick = []; turn = w.p
                   if (!hands[0].length) { phase = 'end'; continue }
                   continue
                 }
                 if (turn === 0) break
-                await wait(520); play(turn, cpuPlay(turn)); continue
+                await wait(520); if (window.__spNet) return; play(turn, cpuPlay(turn)); continue
               }
               if (phase === 'end') { endHand(); break }
               break
@@ -246,7 +279,7 @@
           bidsEl.classList.toggle('hidden', !myBid)
           if (myBid && !bidsEl.children.length) {
             const sug = cpuBid(hands[0])
-            for (let n = 1; n <= 13; n++) { const b = document.createElement('button'); b.textContent = n; if (n === sug) b.className = 'sug'; b.addEventListener('click', () => { bids[0] = n; turn = 1; bidsEl.innerHTML = ''; step() }); bidsEl.appendChild(b) }
+            for (let n = 1; n <= 13; n++) { const b = document.createElement('button'); b.textContent = n; if (n === sug) b.className = 'sug'; b.addEventListener('click', () => { if (window.__spNet) { bidsEl.innerHTML = ''; return window.__spNet.bid(n) } bids[0] = n; turn = 1; bidsEl.innerHTML = ''; step() }); bidsEl.appendChild(b) }
             const sp = document.createElement('div'); bidsEl.appendChild(sp)
           }
           const info = $('info')
@@ -261,6 +294,7 @@
         $('hand').addEventListener('click', e => {
           const b = e.target.closest('.card'); if (!b || b.disabled || busy) return
           if (!(phase === 'play' && turn === 0 && trick.length < 4)) return
+          if (window.__spNet) return window.__spNet.play(hands[0][Number(b.dataset.i)])
           play(0, hands[0][Number(b.dataset.i)]); step()
         })
         function size(noRender) {
@@ -272,11 +306,21 @@
           const ov = Math.min(2, (st.width - 16 - cw) / Math.max(1, n - 1) - cw)
           document.body.style.setProperty('--ov', Math.floor(ov) + 'px')
         }
-        $('newBtn').addEventListener('click', () => { if (!busy) newGame() })
+        $('newBtn').addEventListener('click', () => { if (window.__spNet) return window.__spNet.leave(); if (!busy) newGame() })
+        // Online play (online.js) draws the server's table with this same code, turned so you sit at the bottom.
+        window.__spShow = st => {
+          ({ hands, bids, tricks, trick, turn, broken, phase, score, bags } = st)
+          NAMES = st.names; busy = false
+          if (!(phase === 'bid' && turn === 0 && bids[0] === null)) $('bids').innerHTML = ''
+          render(st.winP)
+          if (st.info) $('info').textContent = st.info
+        }
+        window.__spSolo = () => { NAMES = ['You', 'West', 'North', 'East']; newGame() }
         addEventListener('resize', () => size())
         size(); newGame()
       })()
     </script>
+    <script type="module" src="./online.js"></script>
     <script src="/feedback.js" defer></script>
     <script src="/gamepad.js" data-ui="always" data-board="#hand" defer></script>
   </body>
